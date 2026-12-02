@@ -7,7 +7,7 @@ export function newId() {
   return randomUUID();
 }
 
-export function referenceCode(length = 8) {
+export function newReference(length = 8) {
   const bytes = randomBytes(length);
 
   let code = "";

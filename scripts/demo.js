@@ -5,6 +5,7 @@ import {
   bookTickets,
   joinWaitlist,
   findBookingByReference,
+  cancelBooking,
 } from "../src/domain/inventory.js";
 
 const store = createStore();
@@ -19,19 +20,46 @@ const event = createEvent(store, {
 const tier = addTier(store, event.id, {
   name: "Regular",
   priceCents: 500000,
-  capacity: 2,
+  capacity: 3,
 });
 
-const booking = bookTickets(store, tier.id, 2, {
-  name: "Mayor",
+// Ada books 2 tickets.
+const adaBooking = bookTickets(store, tier.id, 2, {
+  name: "Ada",
 });
 
-console.log("Booking created:", booking);
+console.log("Ada's booking:", adaBooking);
+
+// Bayo tries to book 2, but only 1 seat remains.
+try {
+  bookTickets(store, tier.id, 2, { name: "Bayo" });
+} catch (error) {
+  console.log("Bayo's booking rejected:", error.code);
+}
+
+// Another customer books the final seat.
+const finalBooking = bookTickets(store, tier.id, 1, {
+  name: "Chidi",
+});
+
+console.log("Event is now sold out.");
+
+// Two customers join the waitlist.
+const first = joinWaitlist(store, tier.id, "user-004", 1);
+const second = joinWaitlist(store, tier.id, "user-005", 1);
+
+console.log("First waitlist position:", first.position);
+console.log("Second waitlist position:", second.position);
+
+// Look up Ada's booking.
 console.log(
   "Booking lookup:",
-  findBookingByReference(store, booking.reference),
+  findBookingByReference(store, adaBooking.reference),
 );
 
-const waitlistEntry = joinWaitlist(store, tier.id, "user-002", 1);
+// Ada cancels her booking.
+cancelBooking(store, adaBooking.id);
 
-console.log("Waitlist position:", waitlistEntry.position);
+console.log("Ada cancelled her booking.");
+console.log("Seats remaining:", tier.capacity - tier.sold);
+console.log("Next waitlist customer:", store.waitlists.get(tier.id).peek());

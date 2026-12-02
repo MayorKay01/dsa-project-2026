@@ -115,3 +115,79 @@ export function bookTickets(store, tierId, quantity, customer) {
 
   return booking;
 }
+
+export function cancelBooking(store, bookingId) {
+  const booking = store.bookings.get(bookingId);
+
+  if (!booking) {
+    throw new DomainError("NOT_FOUND", "Booking not found");
+  }
+
+  if (booking.status === "cancelled") {
+    throw new DomainError(
+      "ALREADY_CANCELLED",
+      "This booking has already been cancelled",
+    );
+  }
+
+  const tier = store.tiers.get(booking.tierId);
+
+  if (!tier) {
+    throw new DomainError("NOT_FOUND", "Ticket tier not found");
+  }
+
+  tier.sold -= booking.quantity;
+  booking.status = "cancelled";
+
+  return booking;
+}
+
+export function findBookingByReference(store, reference) {
+  const bookingId = store.bookingsByReference.get(reference);
+
+  if (!bookingId) {
+    return undefined;
+  }
+
+  return store.bookings.get(bookingId);
+}
+
+function getTier(store, tierId) {
+  const tier = store.tiers.get(tierId);
+
+  if (!tier) {
+    throw new DomainError("TIER_NOT_FOUND", "Ticket tier not found");
+  }
+
+  return tier;
+}
+
+function requireQuantity(quantity) {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+    throw new DomainError(
+      "INVALID_QUANTITY",
+      "Quantity must be a positive integer",
+    );
+  }
+}
+
+function seatsLeft(tier) {
+  return tier.capacity - tier.sold;
+}
+
+export function joinWaitlist(store, tierId, userId, quantity) {
+  const tier = getTier(store, tierId);
+  requireQuantity(quantity);
+
+  if (seatsLeft(tier) >= quantity) {
+    throw new DomainError(
+      "NOT_SOLD_OUT",
+      "Seats are available, so book them instead",
+    );
+  }
+
+  const queue = store.waitlists.get(tierId);
+  queue.enqueue({ userId, quantity });
+
+  return { position: queue.size };
+}

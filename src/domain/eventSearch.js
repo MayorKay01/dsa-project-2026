@@ -68,7 +68,6 @@ export function filterEvents(
   }
 
   const fromDate = from === undefined ? null : parseDate(from, "from");
-
   const toDate = to === undefined ? null : parseDate(to, "to");
 
   // A date-only "to" value includes the entire day.
@@ -140,15 +139,15 @@ export function sortEvents(summaries, sortBy = "date") {
   function compareEvents(a, b) {
     let result = 0;
 
- if (sortBy === "date") {
-  parseDate(a.startsAt, "event date");
-  parseDate(b.startsAt, "event date");
+    if (sortBy === "date") {
+      parseDate(a.startsAt, "event date");
+      parseDate(b.startsAt, "event date");
 
-  const dateA = a.startsAt.slice(0, 10);
-  const dateB = b.startsAt.slice(0, 10);
+      // Compare calendar dates, not times.
+      const dateA = a.startsAt.slice(0, 10);
+      const dateB = b.startsAt.slice(0, 10);
 
-  result = dateA.localeCompare(dateB);
-}
+      result = dateA.localeCompare(dateB);
     }
 
     if (sortBy === "price") {

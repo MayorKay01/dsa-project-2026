@@ -1,6 +1,7 @@
 import { newId, newReference } from "./ids.js";
 import { Queue } from "./waitlistQueue.js";
 import { DomainError } from "./errors.js";
+import { assertTransition } from "./bookingStateMachine.js";
 
 export function createStore() {
   return {
@@ -214,6 +215,8 @@ export function cancelBooking(store, bookingId) {
   if (booking.status === "cancelled") {
     throw new DomainError("ALREADY_CANCELLED", "Booking already cancelled");
   }
+
+  assertTransition(booking.status, "cancelled");
 
   const tier = store.tiers.get(booking.tierId);
 

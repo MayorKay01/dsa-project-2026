@@ -12,6 +12,8 @@ export function createStore() {
   };
 }
 
+
+
 export function createEvent(store, { title, city, venue = "", startsAt }) {
   if (!title || !city || !startsAt) {
     throw new DomainError(

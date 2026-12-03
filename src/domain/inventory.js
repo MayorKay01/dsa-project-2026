@@ -12,22 +12,40 @@ export function createStore() {
   };
 }
 
+function validateDate(value) {
+  if (
+    typeof value !== "string" ||
+    !value.trim() ||
+    !/^\d{4}-\d{2}-\d{2}T/.test(value) ||
+    !Number.isFinite(Date.parse(value))
+  ) {
+    throw new DomainError("VALIDATION", "A valid ISO date is required");
+  }
+}
 
+export function createEvent(store, { title, city, venue = "", startsAt } = {}) {
+  if (
+    typeof title !== "string" ||
+    !title.trim() ||
+    typeof city !== "string" ||
+    !city.trim()
+  ) {
+    throw new DomainError("VALIDATION", "Title and city are required");
+  }
 
-export function createEvent(store, { title, city, venue = "", startsAt }) {
-  if (!title || !city || !startsAt) {
-    throw new DomainError(
-      "VALIDATION",
-      "Title, city and start date are required",
-    );
+  validateDate(startsAt);
+
+  if (typeof venue !== "string") {
+    throw new DomainError("VALIDATION", "Venue must be a string");
   }
 
   const event = {
     id: newId(),
-    title,
-    city,
-    venue,
+    title: title.trim(),
+    city: city.trim(),
+    venue: venue.trim(),
     startsAt,
+    status: "draft",
     tierIds: [],
   };
 
@@ -36,29 +54,23 @@ export function createEvent(store, { title, city, venue = "", startsAt }) {
   return event;
 }
 
-export function addTier(store, eventId, { name, priceCents, capacity }) {
+export function addTier(store, eventId, { name, priceCents, capacity } = {}) {
   const event = store.events.get(eventId);
 
   if (!event) {
     throw new DomainError("NOT_FOUND", "Event not found");
   }
 
-  if (typeof name !== "string" || name.trim() === "") {
+  if (typeof name !== "string" || !name.trim()) {
     throw new DomainError("VALIDATION", "Tier name is required");
   }
 
   if (!Number.isSafeInteger(priceCents) || priceCents < 0) {
-    throw new DomainError(
-      "VALIDATION",
-      "Price must be a whole number of cents",
-    );
+    throw new DomainError("VALIDATION", "Price must be a whole number");
   }
 
   if (!Number.isSafeInteger(capacity) || capacity < 1) {
-    throw new DomainError(
-      "VALIDATION",
-      "Capacity must be a positive whole number",
-    );
+    throw new DomainError("VALIDATION", "Capacity must be a positive integer");
   }
 
   const tier = {
@@ -77,6 +89,71 @@ export function addTier(store, eventId, { name, priceCents, capacity }) {
   return tier;
 }
 
+export function publishEvent(store, eventId) {
+  const event = store.events.get(eventId);
+
+  if (!event) {
+    throw new DomainError("NOT_FOUND", "Event not found");
+  }
+
+  if (event.tierIds.length === 0) {
+    throw new DomainError(
+      "INVALID_STATE",
+      "An event needs at least one ticket tier before publishing",
+    );
+  }
+
+  event.status = "published";
+
+  return event;
+}
+
+export function unpublishEvent(store, eventId) {
+  const event = store.events.get(eventId);
+
+  if (!event) {
+    throw new DomainError("NOT_FOUND", "Event not found");
+  }
+
+  event.status = "draft";
+
+  return event;
+}
+
+export function listEventSummaries(store, { publishedOnly = true } = {}) {
+  const summaries = [];
+
+  for (const event of store.events.values()) {
+    if (publishedOnly && event.status !== "published") {
+      continue;
+    }
+
+    const tiers = event.tierIds.map((tierId) => store.tiers.get(tierId));
+
+    summaries.push({
+      id: event.id,
+      title: event.title,
+      city: event.city,
+      venue: event.venue,
+      startsAt: event.startsAt,
+      status: event.status,
+      tiers: tiers.map((tier) => ({
+        id: tier.id,
+        name: tier.name,
+        priceCents: tier.priceCents,
+        capacity: tier.capacity,
+        sold: tier.sold,
+      })),
+      availableSeats: tiers.reduce(
+        (total, tier) => total + tier.capacity - tier.sold,
+        0,
+      ),
+    });
+  }
+
+  return summaries;
+}
+
 export function bookTickets(store, tierId, quantity, customer) {
   const tier = store.tiers.get(tierId);
 
@@ -84,10 +161,19 @@ export function bookTickets(store, tierId, quantity, customer) {
     throw new DomainError("NOT_FOUND", "Ticket tier not found");
   }
 
-  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10) {
     throw new DomainError(
       "VALIDATION",
-      "Quantity must be a positive whole number",
+      "Quantity must be a whole number between 1 and 10",
+    );
+  }
+
+  const event = store.events.get(tier.eventId);
+
+  if (!event || event.status !== "published") {
+    throw new DomainError(
+      "INVALID_STATE",
+      "Tickets can only be booked for published events",
     );
   }
 
@@ -107,7 +193,7 @@ export function bookTickets(store, tierId, quantity, customer) {
     customer,
     quantity,
     totalCents: tier.priceCents * quantity,
-    status: "confirmed",
+    status: "pending",
   };
 
   tier.sold += quantity;
@@ -126,10 +212,7 @@ export function cancelBooking(store, bookingId) {
   }
 
   if (booking.status === "cancelled") {
-    throw new DomainError(
-      "ALREADY_CANCELLED",
-      "This booking has already been cancelled",
-    );
+    throw new DomainError("ALREADY_CANCELLED", "Booking already cancelled");
   }
 
   const tier = store.tiers.get(booking.tierId);
@@ -166,10 +249,7 @@ function getTier(store, tierId) {
 
 function requireQuantity(quantity) {
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
-    throw new DomainError(
-      "INVALID_QUANTITY",
-      "Quantity must be a positive integer",
-    );
+    throw new DomainError("INVALID_QUANTITY", "Quantity must be positive");
   }
 }
 
@@ -182,10 +262,7 @@ export function joinWaitlist(store, tierId, userId, quantity) {
   requireQuantity(quantity);
 
   if (seatsLeft(tier) >= quantity) {
-    throw new DomainError(
-      "NOT_SOLD_OUT",
-      "Seats are available, so book them instead",
-    );
+    throw new DomainError("NOT_SOLD_OUT", "Seats are still available");
   }
 
   const queue = store.waitlists.get(tierId);

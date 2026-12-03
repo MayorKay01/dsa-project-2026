@@ -110,23 +110,23 @@ export function createApp() {
 
       const pathname = requestUrl.pathname;
 
-      if (pathname.startsWith("/api")) {
-        const matchedRoute = router.match(request.method, pathname);
+      const matchedRoute = router.match(request.method, pathname);
 
-        if (!matchedRoute) {
-          sendJson(response, 404, {
-            error: {
-              code: "NOT_FOUND",
-              message: "API route not found",
-            },
-          });
-          return;
-        }
-
+      if (matchedRoute) {
         request.params = matchedRoute.params;
         request.body = await readJson(request);
 
         await matchedRoute.handler(request, response);
+        return;
+      }
+
+      if (pathname.startsWith("/api")) {
+        sendJson(response, 404, {
+          error: {
+            code: "NOT_FOUND",
+            message: "API route not found",
+          },
+        });
         return;
       }
 

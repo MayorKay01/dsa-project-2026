@@ -2,6 +2,7 @@ import {
   createStore,
   createEvent,
   addTier,
+  publishEvent,
   bookTickets,
   joinWaitlist,
   findBookingByReference,
@@ -17,11 +18,17 @@ const event = createEvent(store, {
   startsAt: "2027-01-15T10:00:00.000Z",
 });
 
+console.log("Event created:", event.status);
+
 const tier = addTier(store, event.id, {
   name: "Regular",
   priceCents: 500000,
   capacity: 3,
 });
+
+publishEvent(store, event.id);
+
+console.log("Event published:", event.status);
 
 // Ada books 2 tickets.
 const adaBooking = bookTickets(store, tier.id, 2, {
@@ -37,7 +44,7 @@ try {
   console.log("Bayo's booking rejected:", error.code);
 }
 
-// Another customer books the final seat.
+// Chidi books the final seat.
 const finalBooking = bookTickets(store, tier.id, 1, {
   name: "Chidi",
 });

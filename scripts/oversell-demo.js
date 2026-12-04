@@ -31,6 +31,26 @@ const secondRequest = db
 console.log("First request sees:", firstRequest);
 console.log("Second request sees:", secondRequest);
 
+if (firstRequest.sold < firstRequest.capacity) {
+  db.prepare("UPDATE demo_tickets SET sold = sold + 1 WHERE id = ?").run(
+    "demo-ticket-1",
+  );
+}
+
+if (secondRequest.sold < secondRequest.capacity) {
+  db.prepare("UPDATE demo_tickets SET sold = sold + 1 WHERE id = ?").run(
+    "demo-ticket-1",
+  );
+}
+
+const finalResult = db
+  .prepare("SELECT capacity, sold FROM demo_tickets WHERE id = ?")
+  .get("demo-ticket-1");
+
+console.log("Final ticket state:", finalResult);
+
+db.close();
+
 const eventId = newId();
 const tierId = newId();
 

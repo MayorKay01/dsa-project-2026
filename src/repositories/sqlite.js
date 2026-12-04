@@ -80,9 +80,9 @@ export function createSqliteRepository(database = createDatabase()) {
 
       db.prepare(
         `
-    INSERT INTO events (id, title, city, venue, starts_at, status)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `,
+        INSERT INTO events (id, title, city, venue, starts_at, status)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
       ).run(
         event.id,
         event.title,
@@ -146,10 +146,10 @@ export function createSqliteRepository(database = createDatabase()) {
 
       db.prepare(
         `
-    INSERT INTO ticket_tiers
-      (id, event_id, name, price_cents, capacity, sold)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `,
+        INSERT INTO ticket_tiers
+          (id, event_id, name, price_cents, capacity, sold)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
       ).run(
         tier.id,
         tier.eventId,
@@ -287,17 +287,27 @@ export function createSqliteRepository(database = createDatabase()) {
         status: "pending",
       };
 
-      db.prepare("UPDATE ticket_tiers SET sold = sold + ? WHERE id = ?").run(
-        quantity,
-        tierId,
-      );
+      const result = db
+        .prepare(
+          `
+          UPDATE ticket_tiers
+          SET sold = sold + ?
+          WHERE id = ?
+          AND sold + ? <= capacity
+          `,
+        )
+        .run(quantity, tierId, quantity);
+
+      if (result.changes === 0) {
+        throw new DomainError("SOLD_OUT", "Not enough tickets available");
+      }
 
       db.prepare(
         `
         INSERT INTO bookings
           (id, reference, tier_id, customer, quantity, total_cents, status)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `,
+        `,
       ).run(
         booking.id,
         booking.reference,
@@ -343,24 +353,14 @@ export function createSqliteRepository(database = createDatabase()) {
 
       assertTransition(booking.status, "cancelled");
 
+      db.prepare("UPDATE ticket_tiers SET sold = sold - ? WHERE id = ?").run(
+        booking.quantity,
+        booking.tierId,
+      );
+
       db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(
         bookingId,
       );
-
-      const result = db
-        .prepare(
-          `
-  UPDATE ticket_tiers
-  SET sold = sold + ?
-  WHERE id = ?
-  AND sold + ? <= capacity
-`,
-        )
-        .run(quantity, tierId, quantity);
-
-      if (result.changes === 0) {
-        throw new DomainError("SOLD_OUT", "Not enough tickets available");
-      }
 
       return {
         ...booking,

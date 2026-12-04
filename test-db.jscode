@@ -1,0 +1,11 @@
+import { createDatabase } from "./src/db/connection.js";
+
+const db = createDatabase();
+
+const tables = db
+  .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+  .all();
+
+console.log(tables);
+
+db.close();

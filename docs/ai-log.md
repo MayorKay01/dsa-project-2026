@@ -156,3 +156,51 @@ I learned how a booking state machine controls valid status changes, how an HTTP
 **What I learned:**
 
 I learned how the different layers of an application work together to provide a REST API. I also learned how services coordinate repository operations, how payment failures are handled, how booking references identify bookings through API routes, and how API-level tests verify complete application workflows.
+
+---
+
+## Build 5 - SQLite and the Overselling Fix
+
+**AI assistance was used to:**
+
+- Implement the SQLite database schema using Node.js's built-in `node:sqlite`.
+- Create database connection and initialization logic.
+- Implement a SQLite repository with the same interfaces as the memory repository.
+- Implement atomic ticket inventory updates to prevent overselling.
+- Create a database seeding script.
+- Create an overselling demonstration showing the problem before the fix and the result after the fix.
+- Implement automated tests for simultaneous booking attempts.
+- Configure the server to use SQLite for persistent storage.
+
+**What I reviewed:**
+
+- Checked the four database tables: users, events, ticket tiers and bookings.
+- Verified that the SQLite repository supports the required operations.
+- Checked that the atomic SQL update prevents ticket sales beyond capacity.
+- Ran 50 booking attempts against a ticket with capacity 1.
+- Verified that only one booking succeeds and 49 are rejected.
+- Confirmed that the server uses the SQLite repository.
+- Restarted the server and verified that seeded event data remained in the database.
+
+**Issues and changes:**
+
+The server was initially configured to use the in-memory repository. This was changed to the SQLite repository to ensure data persistence.
+
+The overselling demonstration was updated to show both the race condition before the fix and the result after the fix. The before-fix simulation showed 50 successful bookings against a capacity of 1 because all requests used stale availability reads. The after-fix demonstration used the actual SQLite repository and atomic SQL update, allowing only one booking and rejecting 49 attempts.
+
+The seed script initially displayed the original event object with draft status even though the database record had been published. A database query confirmed that the saved event status was published.
+
+**Testing results:**
+
+- Automated tests: 51 passed, 0 failed.
+- Before-fix demonstration: 50 successful bookings against a capacity of 1.
+- After-fix demonstration: 1 successful booking and 49 rejected attempts.
+- Atomic update test: passed; removing the atomic availability condition caused the test to fail.
+- Seed script: passed.
+- Overselling npm script: passed.
+- Server startup: passed.
+- SQLite persistence after server restart: verified.
+
+**What I learned:**
+
+I learned how relational databases store application data, how SQLite repositories interact with database tables, and why persistent storage is important. I also learned how race conditions can cause overselling and how atomic SQL updates protect limited inventory. I gained experience using `Promise.all`, database seeding, SQL constraints and automated concurrency tests.

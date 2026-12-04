@@ -2,12 +2,12 @@ import { createServer } from "node:http";
 import { config } from "./config.js";
 import { createApp } from "./http/app.js";
 import { registerRoutes } from "./http/routes.js";
-import { createMemoryRepository } from "./repositories/memory.js";
+import { createSqliteRepository } from "./repositories/sqlite.js";
 import { createEventService } from "./services/eventService.js";
 import { createBookingService } from "./services/bookingService.js";
 import { createMockPaymentGateway } from "./lib/mockPaymentGateway.js";
 
-const repository = createMemoryRepository();
+const repository = createSqliteRepository();
 const paymentGateway = createMockPaymentGateway();
 
 const eventService = createEventService(repository);

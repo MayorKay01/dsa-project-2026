@@ -3,9 +3,125 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DSA Project</title>
+    <meta
+      name="description"
+      content="Browse events and book tickets with ease."
+    />
+    <title>EventHub | Discover Events</title>
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="module" src="./js/pages/home.js"></script>
   </head>
+
   <body>
-    <h1>DSA Server is Working!</h1>
+    <header class="site-header">
+      <a class="brand" href="./index.html">EventHub</a>
+      <nav aria-label="Main navigation">
+        <a href="./index.html">Browse Events</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <p class="eyebrow">Discover something exciting</p>
+        <h1>Find your next event</h1>
+        <p>Explore events, compare ticket options and book your place.</p>
+      </section>
+
+      <section class="filters-section" aria-labelledby="filters-heading">
+        <h2 id="filters-heading">Find events</h2>
+
+        <form id="filters-form" class="filters">
+          <div class="form-group">
+            <label for="search">Search title or venue</label>
+            <input
+              id="search"
+              name="search"
+              type="search"
+              placeholder="Search events..."
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="city">City</label>
+            <select id="city" name="city">
+              <option value="">All cities</option>
+              <option value="Lagos">Lagos</option>
+              <option value="Abuja">Abuja</option>
+              <option value="Ibadan">Ibadan</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="max-price">Maximum ticket price (₦)</label>
+            <input
+              id="max-price"
+              name="maxPrice"
+              type="number"
+              min="0"
+              placeholder="e.g. 5000"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="from-date">From date</label>
+            <input id="from-date" name="fromDate" type="date" />
+          </div>
+
+          <div class="form-group">
+            <label for="to-date">To date</label>
+            <input id="to-date" name="toDate" type="date" />
+          </div>
+
+          <div class="form-group">
+            <label for="sort-by">Sort events</label>
+            <select id="sort-by" name="sortBy">
+              <option value="">Default order</option>
+              <option value="date">Soonest date</option>
+              <option value="price">Cheapest tickets</option>
+              <option value="availability">Most available tickets</option>
+            </select>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <input id="only-available" name="onlyAvailable" type="checkbox" />
+            <label for="only-available">Show available events only</label>
+          </div>
+
+          <div class="filter-actions">
+            <button type="submit" class="button button-primary">
+              Apply filters
+            </button>
+            <button
+              type="reset"
+              id="reset-filters"
+              class="button button-secondary"
+            >
+              Clear filters
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="events-section" aria-labelledby="events-heading">
+        <div class="section-heading">
+          <h2 id="events-heading">Upcoming events</h2>
+          <p id="results-count" aria-live="polite"></p>
+        </div>
+
+        <div id="events-list" class="events-grid">
+          <p>Loading events...</p>
+        </div>
+
+        <p id="empty-message" class="empty-message" hidden>
+          No events match your search. Try changing your filters.
+        </p>
+
+        <p id="error-message" class="error-message" role="alert" hidden></p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>EventHub — Discover. Book. Experience.</p>
+    </footer>
   </body>
 </html>

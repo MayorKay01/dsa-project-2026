@@ -204,3 +204,54 @@ The seed script initially displayed the original event object with draft status 
 **What I learned:**
 
 I learned how relational databases store application data, how SQLite repositories interact with database tables, and why persistent storage is important. I also learned how race conditions can cause overselling and how atomic SQL updates protect limited inventory. I gained experience using `Promise.all`, database seeding, SQL constraints and automated concurrency tests.
+
+---
+
+## Build 6 - Frontend on Mock Data
+
+**AI assistance was used to:**
+
+- Create the frontend homepage and event details page using HTML.
+- Create mock event and booking data.
+- Implement simulated API functions for retrieving events, creating bookings, cancelling bookings and processing payments.
+- Implement event search, filtering and sorting.
+- Implement ticket selection, quantity validation and booking creation.
+- Implement the checkout summary and ticket-hold countdown.
+- Implement simulated successful and declined payment responses.
+- Create reusable DOM and formatting helpers.
+- Style the frontend using CSS.
+
+**What I reviewed and tested:**
+
+- Checked all four JavaScript files using `node --check`.
+- Verified that the server serves the homepage and frontend resources.
+- Opened the website in Chrome.
+- Confirmed that all three mock events appear.
+- Tested navigation from the homepage to an event details page.
+- Created a booking and verified its reference, ticket quantity, total price and pending status.
+- Verified that the countdown runs.
+- Tested declined payment and confirmed that the booking remains pending and can be retried.
+- Tested successful payment.
+- Ran the existing automated test suite.
+
+**Issues and changes:**
+
+The CSS file was initially named `style.css`, while both HTML pages referenced `styles.css`. This caused a 404 response. The filename was corrected to `styles.css`, and the CSS request subsequently returned HTTP 200.
+
+A ticket-tier option also needed a correction so that only sold-out ticket tiers are disabled.
+
+**Testing results:**
+
+- JavaScript syntax checks: passed.
+- Homepage HTTP response: 200.
+- Event page and frontend JavaScript resources: verified accessible.
+- CSS HTTP response: 200 after correction.
+- Browser homepage and event navigation: verified.
+- Booking and checkout: verified.
+- Declined payment and retry: verified.
+- Successful payment: tested.
+- Existing automated tests: 51 passed, 0 failed.
+
+**What I learned:**
+
+I learned how HTML, CSS and JavaScript work together to create a frontend. I also learned how browser ES modules import functions, how mock API functions simulate server requests, how DOM elements display event data, and how booking and payment workflows can be tested in a browser.

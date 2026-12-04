@@ -11,6 +11,26 @@ db.exec(`
   )
 `);
 
+db.prepare(
+  `
+  INSERT INTO demo_tickets (id, capacity, sold)
+  VALUES (?, ?, ?)
+`,
+).run("demo-ticket-1", 1, 0);
+
+console.log("Demo ticket created: capacity 1, sold 0.");
+
+const firstRequest = db
+  .prepare("SELECT capacity, sold FROM demo_tickets WHERE id = ?")
+  .get("demo-ticket-1");
+
+const secondRequest = db
+  .prepare("SELECT capacity, sold FROM demo_tickets WHERE id = ?")
+  .get("demo-ticket-1");
+
+console.log("First request sees:", firstRequest);
+console.log("Second request sees:", secondRequest);
+
 const eventId = newId();
 const tierId = newId();
 

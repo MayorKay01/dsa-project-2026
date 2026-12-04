@@ -9,7 +9,6 @@ flowchart TD
     A[Routes / HTTP Layer] --> B[Services Layer]
     B --> C[Rules / Domain Layer]
     B --> D[Repositories / Data Layer]
-    C --> D
 ```
 
 ### Layer responsibilities
@@ -18,6 +17,8 @@ flowchart TD
 - **Services Layer:** Coordinates application operations and connects routes to domain rules and repositories. It must not handle HTTP-specific response formatting.
 - **Rules / Domain Layer:** Enforces business rules, validates operations and controls booking state transitions. It must not depend on HTTP routes.
 - **Repositories / Data Layer:** Responsible for storing and retrieving application data. It must not contain HTTP handling or application workflow decisions.
+
+**Implementation note:** This diagram describes the intended layered architecture of the system. In the current Build 3 implementation, the HTTP layer and domain layer have been started. Separate services and repository layers are part of the architectural design but have not yet been implemented.
 
 ## 2. Data Model
 

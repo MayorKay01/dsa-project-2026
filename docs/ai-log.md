@@ -73,3 +73,49 @@ The benchmark also initially failed because the event was not published before b
 **What I learned:**
 
 I learned how merge sort works, why stability matters in sorting, how to build search and filter functions, how to write automated tests, and how to debug errors using terminal output. I also learned how event publishing affects the booking process and how to maintain existing functionality when introducing new features.
+
+---
+
+## Build 3 - Architecture, State Machine and HTTP Server
+
+**AI assistance was used to:**
+
+- Understand and document the layered system architecture.
+- Create architecture diagrams for the system layers, data model and booking lifecycle.
+- Implement the booking state machine with allowed and invalid transitions.
+- Integrate booking state validation into the cancellation process.
+- Implement an HTTP router with support for dynamic route parameters.
+- Build an HTTP server using Node.js's built-in `node:http` module.
+- Implement JSON request parsing and structured error responses.
+- Implement static file serving from the `public` directory.
+- Add protection against accessing files outside the public directory.
+- Create automated tests for the state machine, router and HTTP server.
+
+**What I reviewed:**
+
+- Checked the allowed and invalid booking state transitions.
+- Verified that invalid transitions are rejected with a `DomainError`.
+- Reviewed the router's method and path matching.
+- Tested the `/health` endpoint using a real HTTP request.
+- Tested unknown API routes and invalid JSON requests.
+- Verified static HTML file serving.
+- A basic path traversal attempt returned 404, although the browser may have normalised the URL, so this did not conclusively verify path traversal protection.
+
+**Issues and changes:**
+
+During development, the temporary test route was initially placed inside the `/health` handler. This prevented the router from registering it correctly. The route was moved to the correct position, tested, and removed after testing.
+
+The server also encountered a port conflict because another process was already using port 3000. The process was identified and stopped before restarting the server.
+
+**Testing results:**
+
+- Automated tests: 31 passed, 0 failed.
+- Health endpoint: passed.
+- Unknown API route: returned the expected JSON 404 response.
+- Invalid JSON: returned the expected 400 `BAD_JSON` response.
+- Static file serving: passed.
+- Basic path traversal attempt: returned 404, but browser URL normalisation meant this was not a conclusive security test.
+
+**What I learned:**
+
+I learned how a booking state machine controls valid status changes, how an HTTP router matches requests to handlers, and how Node.js can create a web server without Express. I also learned about JSON parsing, HTTP status codes, structured error responses, static file serving and basic path traversal protection.

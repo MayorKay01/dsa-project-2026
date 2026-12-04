@@ -1,36 +1,13 @@
 import { DomainError } from "./errors.js";
 import { mergeSort } from "./sorting.js";
+import { parseIsoDate } from "./dateValidation.js";
 
 function fail(message) {
   throw new DomainError("VALIDATION", message);
 }
 
 function parseDate(value, fieldName) {
-  if (typeof value !== "string" || !value.trim()) {
-    fail(`${fieldName} must be a valid date`);
-  }
-
-  const timestamp = Date.parse(value);
-
-  if (!Number.isFinite(timestamp)) {
-    fail(`${fieldName} must be a valid date`);
-  }
-
-  // Validate date-only values such as 2026-12-05.
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
-
-    if (
-      date.getUTCFullYear() !== year ||
-      date.getUTCMonth() !== month - 1 ||
-      date.getUTCDate() !== day
-    ) {
-      fail(`${fieldName} must be a valid date`);
-    }
-  }
-
-  return timestamp;
+  return parseIsoDate(value, fieldName);
 }
 
 function getTiers(event) {

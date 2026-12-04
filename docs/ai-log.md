@@ -99,7 +99,7 @@ I learned how merge sort works, why stability matters in sorting, how to build s
 - Tested the `/health` endpoint using a real HTTP request.
 - Tested unknown API routes and invalid JSON requests.
 - Verified static HTML file serving.
-- Tested that a request attempting to access a file outside the public directory returns a 404 response.
+- A basic path traversal attempt returned 404, although the browser may have normalised the URL, so this did not conclusively verify path traversal protection.
 
 **Issues and changes:**
 
@@ -114,7 +114,7 @@ The server also encountered a port conflict because another process was already 
 - Unknown API route: returned the expected JSON 404 response.
 - Invalid JSON: returned the expected 400 `BAD_JSON` response.
 - Static file serving: passed.
-- Path traversal attempt: returned 404.
+- Basic path traversal attempt: returned 404, but browser URL normalisation meant this was not a conclusive security test.
 
 **What I learned:**
 

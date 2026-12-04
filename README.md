@@ -71,12 +71,6 @@ Run automated tests:
 npm test
 ```
 
-Start the HTTP server:
-
-```bash
-npm start
-```
-
 Run the booking system demo:
 
 ```bash

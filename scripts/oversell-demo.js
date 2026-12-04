@@ -3,6 +3,14 @@ import { createDatabase } from "../src/db/connection.js";
 import { newId } from "../src/domain/ids.js";
 const db = createDatabase("data/oversell-demo.db");
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS demo_tickets (
+    id TEXT PRIMARY KEY,
+    capacity INTEGER NOT NULL,
+    sold INTEGER NOT NULL DEFAULT 0
+  )
+`);
+
 const eventId = newId();
 const tierId = newId();
 

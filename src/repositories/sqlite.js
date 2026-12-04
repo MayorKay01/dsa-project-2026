@@ -347,10 +347,20 @@ export function createSqliteRepository(database = createDatabase()) {
         bookingId,
       );
 
-      db.prepare("UPDATE ticket_tiers SET sold = sold - ? WHERE id = ?").run(
-        booking.quantity,
-        booking.tierId,
-      );
+      const result = db
+        .prepare(
+          `
+  UPDATE ticket_tiers
+  SET sold = sold + ?
+  WHERE id = ?
+  AND sold + ? <= capacity
+`,
+        )
+        .run(quantity, tierId, quantity);
+
+      if (result.changes === 0) {
+        throw new DomainError("SOLD_OUT", "Not enough tickets available");
+      }
 
       return {
         ...booking,

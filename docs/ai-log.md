@@ -119,3 +119,40 @@ The server also encountered a port conflict because another process was already 
 **What I learned:**
 
 I learned how a booking state machine controls valid status changes, how an HTTP router matches requests to handlers, and how Node.js can create a web server without Express. I also learned about JSON parsing, HTTP status codes, structured error responses, static file serving and basic path traversal protection.
+
+---
+
+## Build 4 - REST API and End-to-End Integration
+
+**AI assistance was used to:**
+
+- Review the integration between HTTP routes, services, repositories and domain logic.
+- Implement event search and filtering through the REST API.
+- Integrate booking creation, payment and cancellation through API endpoints.
+- Handle payment failures using a consistent error response.
+- Use booking references for payment and cancellation routes.
+- Create and improve API-level tests for booking and payment behaviour.
+- Update API documentation to match the implemented routes.
+
+**What I reviewed:**
+
+- Checked event creation, publishing and retrieval through the API.
+- Tested event searching and filtering.
+- Verified successful and declined payments.
+- Checked that declined payments can be retried.
+- Verified that duplicate payments and payments for cancelled bookings are rejected.
+- Checked that users cannot pay for another user's booking.
+- Reviewed the API examples and corrected booking-reference routes.
+
+**Testing results:**
+
+- Automated tests: 50 passed, 0 failed.
+- Successful payment: passed.
+- Duplicate payment prevention: passed.
+- Declined payment and retry: passed.
+- Cancelled booking payment prevention: passed.
+- API documentation updated.
+
+**What I learned:**
+
+I learned how the different layers of an application work together to provide a REST API. I also learned how services coordinate repository operations, how payment failures are handled, how booking references identify bookings through API routes, and how API-level tests verify complete application workflows.

@@ -99,27 +99,43 @@ export function createApp() {
 
   router.get("/health", (_request, response) => {
     sendJson(response, 200, { status: "ok" });
+
+    router.post("/api/test", (_request, response) => {
+      sendJson(response, 200, { status: "received" });
+    });
   });
 
   return async function app(request, response) {
     try {
-      const requestUrl = new URL(
-        request.url,
-        `http://${request.headers.host || "localhost"}`,
-      );
+      let requestUrl;
 
+      try {
+        requestUrl = new URL(
+          request.url,
+          `http://${request.headers.host || "localhost"}`,
+        );
+      } catch {
+        const error = new Error("Request URL is invalid");
+        error.statusCode = 400;
+        error.code = "BAD_REQUEST";
+        throw error;
+      }
       const pathname = requestUrl.pathname;
 
       const matchedRoute = router.match(request.method, pathname);
 
       if (matchedRoute) {
         request.params = matchedRoute.params;
-        request.body = await readJson(request);
+
+        if (["POST", "PUT", "PATCH"].includes(request.method)) {
+          request.body = await readJson(request);
+        } else {
+          request.body = {};
+        }
 
         await matchedRoute.handler(request, response);
         return;
       }
-
       if (pathname.startsWith("/api")) {
         sendJson(response, 404, {
           error: {

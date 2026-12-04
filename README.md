@@ -21,12 +21,27 @@ A JavaScript event booking system developed as part of the 2026 Data Structures 
 - Custom stable merge sort implementation.
 - Automated tests using Node.js test runner.
 
+### Build 3 — Architecture, State Machine and HTTP Server
+
+- Layered system architecture documentation.
+- Event, ticket tier, booking and user data model documentation.
+- Booking lifecycle state machine.
+- Validation of allowed and invalid booking state transitions.
+- HTTP server built with Node.js `node:http`.
+- Router supporting HTTP methods and dynamic route parameters.
+- JSON error handling for invalid requests.
+- Static file serving from the `public/` directory.
+- Protection against path traversal outside the public directory.
+- Health check endpoint at `/health`.
+
 ## Technologies
 
 - JavaScript (ES Modules)
 - Node.js
-- Git and GitHub
+- Node.js built-in HTTP module
 - Node.js built-in test runner
+- Git and GitHub
+- Mermaid diagrams
 
 ## Installation
 
@@ -56,6 +71,12 @@ Run automated tests:
 npm test
 ```
 
+Start the HTTP server:
+
+```bash
+npm start
+```
+
 Run the booking system demo:
 
 ```bash
@@ -68,30 +89,95 @@ Run the booking lookup benchmark:
 npm run benchmark
 ```
 
+## HTTP Server
+
+Start the server using:
+
+```bash
+npm start
+```
+
+By default, the server runs at:
+
+```text
+http://localhost:3000
+```
+
+The server supports:
+
+| Method | Endpoint  | Description                                |
+| ------ | --------- | ------------------------------------------ |
+| GET    | `/health` | Returns the server health status           |
+| GET    | `/`       | Serves the static `public/index.html` file |
+
+The server uses the `PORT` environment variable when provided. The default port is `3000`.
+
+Example health check response:
+
+```json
+{
+  "status": "ok"
+}
+```
+
 ## Project Structure
 
 ```text
 dsa-project-2026/
 ├── docs/
 │   ├── ai-log.md
+│   ├── architecture.md
 │   ├── build-2.md
 │   └── user-stories.md
+├── public/
+│   └── index.html
 ├── scripts/
 │   ├── benchmark-lookup.js
 │   └── demo.js
 ├── src/
-│   └── domain/
-│       ├── errors.js
-│       ├── eventSearch.js
-│       ├── ids.js
-│       ├── inventory.js
-│       ├── sorting.js
-│       └── waitlistQueue.js
+│   ├── config.js
+│   ├── server.js
+│   ├── domain/
+│   │   ├── bookingStateMachine.js
+│   │   ├── errors.js
+│   │   ├── eventSearch.js
+│   │   ├── ids.js
+│   │   ├── inventory.js
+│   │   ├── sorting.js
+│   │   └── waitlistQueue.js
+│   └── http/
+│       ├── app.js
+│       └── router.js
 ├── test/
-│   └── build-2.test.js
+│   ├── booking-state-machine.test.js
+│   ├── build-2.test.js
+│   └── http.test.js
 ├── package.json
+├── package-lock.json
 └── README.md
 ```
+
+## Testing
+
+The project uses Node.js's built-in test runner.
+
+Run all tests with:
+
+```bash
+npm test
+```
+
+The tests cover:
+
+- Event creation and validation.
+- Ticket tier creation.
+- Event publishing and visibility.
+- Event searching, filtering and sorting.
+- Stable merge sort.
+- Booking and inventory validation.
+- Booking state transitions.
+- HTTP router behaviour.
+- HTTP health endpoint.
 
 ## Author
 

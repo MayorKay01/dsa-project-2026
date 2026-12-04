@@ -99,10 +99,6 @@ export function createApp() {
 
   router.get("/health", (_request, response) => {
     sendJson(response, 200, { status: "ok" });
-
-    router.post("/api/test", (_request, response) => {
-      sendJson(response, 200, { status: "received" });
-    });
   });
 
   return async function app(request, response) {

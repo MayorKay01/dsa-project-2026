@@ -94,12 +94,14 @@ async function serveStaticFile(pathname, response) {
   }
 }
 
-export function createApp() {
+export function createApp({ configureRouter } = {}) {
   const router = new Router();
 
   router.get("/health", (_request, response) => {
     sendJson(response, 200, { status: "ok" });
   });
+
+  configureRouter?.(router);
 
   return async function app(request, response) {
     try {
@@ -132,7 +134,7 @@ export function createApp() {
         await matchedRoute.handler(request, response);
         return;
       }
-      if (pathname.startsWith("/api")) {
+      if (pathname === "/api" || pathname.startsWith("/api/")) {
         sendJson(response, 404, {
           error: {
             code: "NOT_FOUND",

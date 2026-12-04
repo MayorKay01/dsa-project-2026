@@ -2,6 +2,7 @@ import { newId, newReference } from "./ids.js";
 import { Queue } from "./waitlistQueue.js";
 import { DomainError } from "./errors.js";
 import { assertTransition } from "./bookingStateMachine.js";
+import { parseIsoDate } from "./dateValidation.js";
 
 export function createStore() {
   return {
@@ -14,14 +15,7 @@ export function createStore() {
 }
 
 function validateDate(value) {
-  if (
-    typeof value !== "string" ||
-    !value.trim() ||
-    !/^\d{4}-\d{2}-\d{2}T/.test(value) ||
-    !Number.isFinite(Date.parse(value))
-  ) {
-    throw new DomainError("VALIDATION", "A valid ISO date is required");
-  }
+  parseIsoDate(value, "Event date", false);
 }
 
 export function createEvent(store, { title, city, venue = "", startsAt } = {}) {

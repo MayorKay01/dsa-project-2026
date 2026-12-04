@@ -268,15 +268,6 @@ export function createSqliteRepository(database = createDatabase()) {
         throw new DomainError("INVALID_STATE", "Event is not published");
       }
 
-      const available = tier.capacity - tier.sold;
-
-      if (available < quantity) {
-        throw new DomainError("SOLD_OUT", "Not enough tickets available", {
-          available,
-          requested: quantity,
-        });
-      }
-
       const booking = {
         id: newId(),
         reference: newReference(),
@@ -290,10 +281,10 @@ export function createSqliteRepository(database = createDatabase()) {
       const result = db
         .prepare(
           `
-          UPDATE ticket_tiers
-          SET sold = sold + ?
-          WHERE id = ?
-          AND sold + ? <= capacity
+   UPDATE ticket_tiers
+SET sold = sold + ?
+WHERE id = ?
+AND sold + ? <= capacity
           `,
         )
         .run(quantity, tierId, quantity);

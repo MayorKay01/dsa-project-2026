@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 
 const schemaPath = fileURLToPath(new URL("./schema.sql", import.meta.url));
 
-export function createDatabase(path = "data/events.db") {
+export function createDatabase(
+  path = process.env.DATABASE_PATH || "data/ticketing.db",
+) {
   const database = new DatabaseSync(path);
 
   database.exec("PRAGMA foreign_keys = ON");

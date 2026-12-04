@@ -18,7 +18,7 @@ flowchart TD
 - **Rules / Domain Layer:** Enforces business rules, validates operations and controls booking state transitions. It must not depend on HTTP routes.
 - **Repositories / Data Layer:** Responsible for storing and retrieving application data. It must not contain HTTP handling or application workflow decisions.
 
-**Implementation note:** This diagram describes the intended layered architecture of the system. In the current Build 3 implementation, the HTTP layer and domain layer have been started. Separate services and repository layers are part of the architectural design but have not yet been implemented.
+**Implementation note:** The architecture is implemented across the HTTP routes, services, domain logic and repository layers. Services coordinate application operations, repositories handle data access, and the mock payment gateway simulates payment processing. The current repository stores data in memory, so data is lost when the server restarts.
 
 ## 2. Data Model
 

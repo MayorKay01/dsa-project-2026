@@ -14,8 +14,8 @@ export function createBookingService(repository, paymentGateway) {
       return repository.bookTickets(tierId, quantity, userId);
     },
 
-    async payForBooking(bookingId, userId) {
-      const booking = await repository.getBookingById(bookingId);
+    async payForBooking(reference, userId) {
+      const booking = await repository.getBookingByReference(reference);
 
       if (!booking) {
         return null;
@@ -27,11 +27,7 @@ export function createBookingService(repository, paymentGateway) {
         throw error;
       }
 
-      if (booking.status !== "pending") {
-        const error = new Error("Only pending bookings can be paid for");
-        error.code = "INVALID_STATE";
-        throw error;
-      }
+      assertTransition(booking.status, "paid");
 
       const payment = await paymentGateway.charge({
         amountCents: booking.totalCents,
@@ -40,25 +36,19 @@ export function createBookingService(repository, paymentGateway) {
       });
 
       if (!payment.success) {
-        return {
-          booking,
-          payment,
-        };
+        const error = new Error("Payment was declined");
+        error.code = "PAYMENT_DECLINED";
+        throw error;
       }
 
-      assertTransition(booking.status, "paid");
       booking.status = "paid";
-
       await repository.updateBooking(booking);
 
-      return {
-        booking,
-        payment,
-      };
+      return { booking, payment };
     },
 
-    async cancelBooking(bookingId, userId) {
-      const booking = await repository.getBookingById(bookingId);
+    async cancelBooking(reference, userId) {
+      const booking = await repository.getBookingByReference(reference);
 
       if (!booking) {
         return null;
@@ -70,13 +60,9 @@ export function createBookingService(repository, paymentGateway) {
         throw error;
       }
 
-      if (booking.status !== "pending") {
-        const error = new Error("Only pending bookings can be cancelled");
-        error.code = "INVALID_STATE";
-        throw error;
-      }
+      assertTransition(booking.status, "cancelled");
 
-      return repository.cancelBooking(bookingId);
+      return repository.cancelBooking(booking.id);
     },
   };
 }

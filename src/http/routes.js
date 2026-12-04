@@ -29,6 +29,7 @@ function handleError(error, response) {
       SOLD_OUT: 409,
       INVALID_STATE: 409,
       INVALID_TRANSITION: 409,
+      PAYMENT_DECLINED: 402,
     }[error.code] ||
     500;
 
@@ -65,12 +66,39 @@ export function registerRoutes(router, { eventService, bookingService }) {
   router.get(
     "/api/events",
     route(async (request, response) => {
-      const events = await eventService.listEvents({
-        ...Object.fromEntries(
-          new URL(request.url, "http://localhost").searchParams,
-        ),
-      });
+      const params = new URL(request.url, "http://localhost").searchParams;
 
+      const maxPriceValue = params.get("maxPriceCents");
+      const onlyAvailableValue = params.get("onlyAvailable");
+
+      if (
+        onlyAvailableValue !== null &&
+        !["true", "false"].includes(onlyAvailableValue.toLowerCase())
+      ) {
+        const error = new Error("onlyAvailable must be true or false");
+        error.code = "VALIDATION";
+        throw error;
+      }
+
+      const options = {
+        q: params.get("q") ?? undefined,
+        city: params.get("city") ?? undefined,
+        from: params.get("from") ?? undefined,
+        to: params.get("to") ?? undefined,
+        maxPriceCents:
+          maxPriceValue === null
+            ? undefined
+            : maxPriceValue.trim() === ""
+              ? NaN
+              : Number(maxPriceValue),
+        onlyAvailable:
+          onlyAvailableValue === null
+            ? false
+            : onlyAvailableValue.toLowerCase() === "true",
+        sortBy: params.get("sortBy") ?? "date",
+      };
+
+      const events = await eventService.listEvents(options);
       sendJson(response, 200, { data: events });
     }),
   );
@@ -132,12 +160,12 @@ export function registerRoutes(router, { eventService, bookingService }) {
   );
 
   router.post(
-    "/api/bookings/:id/pay",
+    "/api/bookings/:reference/pay",
     route(async (request, response) => {
       const userId = requireUserId(request);
 
       const result = await bookingService.payForBooking(
-        request.params.id,
+        request.params.reference,
         userId,
       );
 
@@ -152,12 +180,12 @@ export function registerRoutes(router, { eventService, bookingService }) {
   );
 
   router.post(
-    "/api/bookings/:id/cancel",
+    "/api/bookings/:reference/cancel",
     route(async (request, response) => {
       const userId = requireUserId(request);
 
       const booking = await bookingService.cancelBooking(
-        request.params.id,
+        request.params.reference,
         userId,
       );
 

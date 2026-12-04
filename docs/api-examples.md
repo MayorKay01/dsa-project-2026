@@ -1,4 +1,3 @@
-
 # REST API Examples
 
 The API runs locally at:
@@ -159,12 +158,12 @@ A new booking starts with `pending` status.
 
 ## 10. Pay for a Booking
 
-**POST** `/api/bookings/:id/pay`
+POST /api/bookings/:reference/pay
 
 Example:
 
 ```bash
-curl -X POST http://localhost:3000/api/bookings/BOOKING_ID/pay \
+curl -X POST http://localhost:3000/api/bookings/BOOKING_REFERENCE/pay \
   -H "x-user-id: user-123"
 ```
 
@@ -178,12 +177,12 @@ A declined payment leaves the booking in `pending` status.
 
 ## 11. Cancel a Booking
 
-**POST** `/api/bookings/:id/cancel`
+POST /api/bookings/:reference/cancel
 
 Example:
 
 ```bash
-curl -X POST http://localhost:3000/api/bookings/BOOKING_ID/cancel \
+curl -X POST http://localhost:3000/api/bookings/BOOKING_REFERENCE/cancel \
   -H "x-user-id: user-123"
 ```
 
@@ -206,16 +205,16 @@ Errors use a consistent JSON structure:
 
 Common HTTP status codes:
 
-| Status | Meaning |
-|---|---|
-| 200 | Request successful |
-| 201 | Resource created |
-| 400 | Invalid request |
-| 401 | Authentication information missing |
-| 403 | Action not permitted |
-| 404 | Resource not found |
-| 409 | Invalid state or conflict |
-| 500 | Unexpected server error |
+| Status | Meaning                            |
+| ------ | ---------------------------------- |
+| 200    | Request successful                 |
+| 201    | Resource created                   |
+| 400    | Invalid request                    |
+| 401    | Authentication information missing |
+| 403    | Action not permitted               |
+| 404    | Resource not found                 |
+| 409    | Invalid state or conflict          |
+| 500    | Unexpected server error            |
 
 ## Architecture
 

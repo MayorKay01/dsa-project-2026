@@ -1,3 +1,5 @@
+import { searchEvents } from "../domain/eventSearch.js";
+
 export function createEventService(repository) {
   if (!repository) {
     throw new Error("An event repository is required");
@@ -9,13 +11,7 @@ export function createEventService(repository) {
     },
 
     async getEvent(eventId) {
-      const event = await repository.getEventById(eventId);
-
-      if (!event) {
-        return null;
-      }
-
-      return event;
+      return repository.getEventById(eventId);
     },
 
     async addTier(eventId, input) {
@@ -31,7 +27,20 @@ export function createEventService(repository) {
     },
 
     async listEvents(options = {}) {
-      return repository.listEvents(options);
+      const summaries = await repository.listEvents();
+
+      return searchEvents(
+        summaries,
+        {
+          q: options.q,
+          city: options.city,
+          from: options.from,
+          to: options.to,
+          maxPriceCents: options.maxPriceCents,
+          onlyAvailable: options.onlyAvailable,
+        },
+        options.sortBy ?? "date",
+      );
     },
   };
 }

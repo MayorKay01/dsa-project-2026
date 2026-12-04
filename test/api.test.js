@@ -132,7 +132,7 @@ test("creates a booking and successfully pays for it", async () => {
     assert.equal(booking.totalCents, 1000000);
 
     const paymentResponse = await fetch(
-      `${baseUrl}/api/bookings/${booking.id}/pay`,
+      `${baseUrl}/api/bookings/${booking.reference}/pay`,
       {
         method: "POST",
         headers: { "x-user-id": "user-123" },
@@ -144,6 +144,59 @@ test("creates a booking and successfully pays for it", async () => {
     const { data: result } = await paymentResponse.json();
     assert.equal(result.payment.success, true);
     assert.equal(result.booking.status, "paid");
+  });
+});
+
+test("prevents a booking from being paid for twice", async () => {
+  let chargeCount = 0;
+
+  const paymentGateway = {
+    async charge({ amountCents, bookingId }) {
+      chargeCount++;
+
+      return {
+        success: true,
+        status: "successful",
+        reference: `MOCK-${bookingId}`,
+        amountCents,
+      };
+    },
+  };
+
+  await withServer({ paymentGateway }, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl);
+
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-user-id": "user-123",
+      },
+      body: JSON.stringify({
+        tierId: tier.id,
+        quantity: 1,
+      }),
+    });
+
+    const { data: booking } = await bookingResponse.json();
+
+    const url = `${baseUrl}/api/bookings/${booking.reference}/pay`;
+    const headers = { "x-user-id": "user-123" };
+
+    const firstPayment = await fetch(url, {
+      method: "POST",
+      headers,
+    });
+
+    assert.equal(firstPayment.status, 200);
+
+    const secondPayment = await fetch(url, {
+      method: "POST",
+      headers,
+    });
+
+    assert.equal(secondPayment.status, 409);
+    assert.equal(chargeCount, 1);
   });
 });
 
@@ -165,54 +218,79 @@ test("a user cannot pay for another user's booking", async () => {
 
     const { data: booking } = await bookingResponse.json();
 
-    const response = await fetch(`${baseUrl}/api/bookings/${booking.id}/pay`, {
-      method: "POST",
-      headers: { "x-user-id": "another-user" },
-    });
+    const response = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}/pay`,
+      {
+        method: "POST",
+        headers: { "x-user-id": "another-user" },
+      },
+    );
 
     assert.equal(response.status, 403);
   });
 });
 
-test("a declined payment leaves the booking pending", async () => {
-  await withServer(
-    {
-      paymentGateway: createMockPaymentGateway({
-        shouldDecline: true,
+test("a declined payment leaves the booking pending and allows a retry", async () => {
+  let chargeCount = 0;
+
+  const paymentGateway = {
+    async charge({ amountCents, bookingId }) {
+      chargeCount++;
+
+      if (chargeCount === 1) {
+        return {
+          success: false,
+          status: "declined",
+          amountCents,
+        };
+      }
+
+      return {
+        success: true,
+        status: "successful",
+        reference: `MOCK-${bookingId}`,
+        amountCents,
+      };
+    },
+  };
+
+  await withServer({ paymentGateway }, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl);
+
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-user-id": "user-123",
+      },
+      body: JSON.stringify({
+        tierId: tier.id,
+        quantity: 1,
       }),
-    },
-    async (baseUrl) => {
-      const { tier } = await createPublishedEvent(baseUrl);
+    });
 
-      const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-user-id": "user-123",
-        },
-        body: JSON.stringify({
-          tierId: tier.id,
-          quantity: 1,
-        }),
-      });
+    const { data: booking } = await bookingResponse.json();
+    const url = `${baseUrl}/api/bookings/${booking.reference}/pay`;
+    const headers = { "x-user-id": "user-123" };
 
-      const { data: booking } = await bookingResponse.json();
+    const firstAttempt = await fetch(url, {
+      method: "POST",
+      headers,
+    });
 
-      const response = await fetch(
-        `${baseUrl}/api/bookings/${booking.id}/pay`,
-        {
-          method: "POST",
-          headers: { "x-user-id": "user-123" },
-        },
-      );
+    assert.equal(firstAttempt.status, 402);
 
-      assert.equal(response.status, 200);
+    const declinedResult = await firstAttempt.json();
+    assert.equal(declinedResult.error.code, "PAYMENT_DECLINED");
 
-      const { data: result } = await response.json();
-      assert.equal(result.payment.success, false);
-      assert.equal(result.booking.status, "pending");
-    },
-  );
+    const secondAttempt = await fetch(url, {
+      method: "POST",
+      headers,
+    });
+
+    assert.equal(secondAttempt.status, 200);
+    assert.equal(chargeCount, 2);
+  });
 });
 
 test("requires a user ID when creating a booking", async () => {
@@ -251,7 +329,7 @@ test("cancels an unpaid booking through the API", async () => {
     const { data: booking } = await bookingResponse.json();
 
     const response = await fetch(
-      `${baseUrl}/api/bookings/${booking.id}/cancel`,
+      `${baseUrl}/api/bookings/${booking.reference}/cancel`,
       {
         method: "POST",
         headers: { "x-user-id": "user-123" },
@@ -262,5 +340,43 @@ test("cancels an unpaid booking through the API", async () => {
 
     const { data } = await response.json();
     assert.equal(data.status, "cancelled");
+  });
+});
+
+test("prevents payment for a cancelled booking", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl);
+
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-user-id": "user-123",
+      },
+      body: JSON.stringify({
+        tierId: tier.id,
+        quantity: 1,
+      }),
+    });
+
+    const { data: booking } = await bookingResponse.json();
+    const headers = { "x-user-id": "user-123" };
+
+    const cancelResponse = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}/cancel`,
+      { method: "POST", headers },
+    );
+
+    assert.equal(cancelResponse.status, 200);
+
+    const paymentResponse = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}/pay`,
+      { method: "POST", headers },
+    );
+
+    assert.equal(paymentResponse.status, 409);
+
+    const result = await paymentResponse.json();
+    assert.equal(result.error.code, "INVALID_TRANSITION");
   });
 });

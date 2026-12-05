@@ -24,7 +24,7 @@ function validateDate(value, fieldName) {
   }
 }
 
-export async function getEvents(filters = {}) {
+export async function listEvents(filters = {}) {
   await delay();
 
   if (filters.sortBy && !validSortOptions.includes(filters.sortBy)) {
@@ -116,10 +116,20 @@ export async function getEvents(filters = {}) {
   return result;
 }
 
-export async function getEventById(eventId) {
+export async function getEvent(eventId) {
   await delay();
 
-  return events.find((event) => event.id === eventId) || null;
+  const event = events.find((item) => item.id === eventId);
+
+  if (!event) {
+    return null;
+  }
+
+  for (const tier of event.tiers) {
+    tier.seatsLeft = tier.capacity - tier.sold;
+  }
+
+  return event;
 }
 
 export async function createBooking(eventId, tierId, quantity, customerName) {
@@ -159,6 +169,7 @@ export async function createBooking(eventId, tierId, quantity, customerName) {
     eventId,
     tierId,
     quantity,
+    amountCents: tier.priceCents * quantity,
     customerName: customerName.trim(),
     status: "pending",
     createdAt: new Date().toISOString(),
@@ -176,7 +187,7 @@ export async function getBookingById(bookingId) {
   return bookings.find((booking) => booking.id === bookingId) || null;
 }
 
-export async function payBooking(bookingId, paymentResult = "success") {
+export async function pay(bookingId, paymentToken = "tok_success") {
   await delay();
 
   const booking = bookings.find((item) => item.id === bookingId);
@@ -193,12 +204,12 @@ export async function payBooking(bookingId, paymentResult = "success") {
     throw new Error("Your booking has expired.");
   }
 
-  if (paymentResult === "declined") {
+  if (paymentToken === "tok_declined") {
     throw new Error("Payment was declined. Please try again.");
   }
 
-  if (paymentResult !== "success") {
-    throw new Error("Invalid payment result.");
+  if (paymentToken !== "tok_success") {
+    throw new Error("Invalid payment token.");
   }
 
   booking.status = "paid";

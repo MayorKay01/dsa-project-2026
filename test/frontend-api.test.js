@@ -2,11 +2,11 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  getEvents,
-  getEventById,
+  listEvents,
+  getEvent,
   getBookingById,
   createBooking,
-  payBooking,
+  pay,
   cancelBooking,
   getAvailableSeats,
 } from "../public/js/api.js";
@@ -22,28 +22,28 @@ beforeEach(() => {
 
 describe("Frontend event API", () => {
   it("searches event titles without case sensitivity", async () => {
-    const result = await getEvents({ search: "LAGOS TECH" });
+    const result = await listEvents({ search: "LAGOS TECH" });
 
     assert.equal(result.length, 1);
     assert.equal(result[0].id, "event-001");
   });
 
   it("searches event venues", async () => {
-    const result = await getEvents({ search: "Landmark" });
+    const result = await listEvents({ search: "Landmark" });
 
     assert.equal(result.length, 1);
     assert.equal(result[0].id, "event-001");
   });
 
   it("filters events by city without case sensitivity", async () => {
-    const result = await getEvents({ city: "ABUJA" });
+    const result = await listEvents({ city: "ABUJA" });
 
     assert.equal(result.length, 1);
     assert.equal(result[0].city, "Abuja");
   });
 
   it("filters events by maximum ticket price", async () => {
-    const result = await getEvents({ maxPrice: 150000 });
+    const result = await listEvents({ maxPrice: 150000 });
 
     assert.deepEqual(
       result.map((event) => event.id),
@@ -52,7 +52,7 @@ describe("Frontend event API", () => {
   });
 
   it("filters events by date range", async () => {
-    const result = await getEvents({
+    const result = await listEvents({
       fromDate: "2027-07-01",
       toDate: "2027-07-31",
     });
@@ -64,7 +64,7 @@ describe("Frontend event API", () => {
   });
 
   it("excludes sold-out events when onlyAvailable is true", async () => {
-    const result = await getEvents({ onlyAvailable: true });
+    const result = await listEvents({ onlyAvailable: true });
 
     assert.ok(
       result.every((event) =>
@@ -75,7 +75,7 @@ describe("Frontend event API", () => {
   });
 
   it("sorts events by date", async () => {
-    const result = await getEvents({ sortBy: "date" });
+    const result = await listEvents({ sortBy: "date" });
 
     assert.deepEqual(
       result.map((event) => event.id),
@@ -84,7 +84,7 @@ describe("Frontend event API", () => {
   });
 
   it("sorts events by cheapest ticket price", async () => {
-    const result = await getEvents({ sortBy: "price" });
+    const result = await listEvents({ sortBy: "price" });
 
     assert.deepEqual(
       result.map((event) => event.id),
@@ -93,7 +93,7 @@ describe("Frontend event API", () => {
   });
 
   it("sorts events by available seats", async () => {
-    const result = await getEvents({ sortBy: "availability" });
+    const result = await listEvents({ sortBy: "availability" });
 
     assert.deepEqual(
       result.map((event) => event.id),
@@ -104,7 +104,7 @@ describe("Frontend event API", () => {
   it("does not mutate the original events array when sorting", async () => {
     const originalOrder = events.map((event) => event.id);
 
-    await getEvents({ sortBy: "price" });
+    await listEvents({ sortBy: "price" });
 
     assert.deepEqual(
       events.map((event) => event.id),
@@ -114,31 +114,31 @@ describe("Frontend event API", () => {
 
   it("rejects an invalid sort option", async () => {
     await assert.rejects(
-      getEvents({ sortBy: "random" }),
+      listEvents({ sortBy: "random" }),
       /Invalid sort option/,
     );
   });
 
   it("rejects an invalid date", async () => {
-    await assert.rejects(getEvents({ fromDate: "not-a-date" }), /valid date/);
+    await assert.rejects(listEvents({ fromDate: "not-a-date" }), /valid date/);
   });
 
   it("rejects a negative maximum price", async () => {
     await assert.rejects(
-      getEvents({ maxPrice: -100 }),
+      listEvents({ maxPrice: -100 }),
       /non-negative whole number/,
     );
   });
 
   it("rejects a fractional maximum price", async () => {
     await assert.rejects(
-      getEvents({ maxPrice: 100.5 }),
+      listEvents({ maxPrice: 100.5 }),
       /non-negative whole number/,
     );
   });
 
   it("returns null for an event that does not exist", async () => {
-    assert.equal(await getEventById("missing-event"), null);
+    assert.equal(await getEvent("missing-event"), null);
   });
 });
 
@@ -176,7 +176,7 @@ describe("Frontend booking API", () => {
   it("successfully pays a pending booking", async () => {
     const booking = await createBooking("event-001", "tier-001", 1, "Mayowa");
 
-    const paidBooking = await payBooking(booking.id);
+    const paidBooking = await pay(booking.id);
 
     assert.equal(paidBooking.status, "paid");
     assert.ok(paidBooking.paidAt);
@@ -186,7 +186,7 @@ describe("Frontend booking API", () => {
     const booking = await createBooking("event-001", "tier-001", 1, "Mayowa");
 
     await assert.rejects(
-      payBooking(booking.id, "declined"),
+      pay(booking.id, "tok_declined"),
       /Payment was declined/,
     );
 
@@ -198,9 +198,9 @@ describe("Frontend booking API", () => {
   it("rejects payment for an already paid booking", async () => {
     const booking = await createBooking("event-001", "tier-001", 1, "Mayowa");
 
-    await payBooking(booking.id);
+    await pay(booking.id);
 
-    await assert.rejects(payBooking(booking.id), /cannot be paid/);
+    await assert.rejects(pay(booking.id), /cannot be paid/);
   });
 
   it("cancels a pending booking and releases its tickets", async () => {

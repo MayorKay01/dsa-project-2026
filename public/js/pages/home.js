@@ -1,4 +1,4 @@
-import { getEvents, getAvailableSeats } from "../api.js";
+import { listEvents, getAvailableSeats } from "../api.js";
 import { createElement, formatPrice, formatDate } from "../ui.js";
 
 const filtersForm = document.querySelector("#filters-form");
@@ -86,7 +86,7 @@ async function loadEvents(filters = {}) {
   errorMessage.hidden = true;
 
   try {
-    const events = await getEvents(filters);
+    const events = await listEvents(filters);
 
     resultsCount.textContent = `${events.length} event(s) found`;
 

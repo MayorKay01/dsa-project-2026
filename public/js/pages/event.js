@@ -1,8 +1,8 @@
 import {
-  getEventById,
+  getEvent,
   createBooking,
   getBookingById,
-  payBooking,
+  pay,
   cancelBooking,
   getAvailableSeats,
 } from "../api.js";
@@ -207,7 +207,7 @@ paySuccessButton.addEventListener("click", async () => {
   paymentMessage.textContent = "";
 
   try {
-    await payBooking(currentBooking.id, "success");
+    await pay(currentBooking.id, "tok_success");
     clearInterval(countdownInterval);
     await refreshBookingSummary();
 
@@ -226,7 +226,7 @@ payDeclinedButton.addEventListener("click", async () => {
   paymentMessage.textContent = "";
 
   try {
-    await payBooking(currentBooking.id, "declined");
+    await pay(currentBooking.id, "tok_declined");
   } catch (error) {
     paymentMessage.textContent = error.message;
   }
@@ -259,7 +259,7 @@ async function loadEvent() {
   }
 
   try {
-    currentEvent = await getEventById(eventId);
+    currentEvent = await getEvent(eventId);
 
     if (!currentEvent || currentEvent.status !== "published") {
       showError(eventError, "This event could not be found.");

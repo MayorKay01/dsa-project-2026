@@ -13,7 +13,10 @@ function getFilters() {
   return {
     search: formData.get("search").trim(),
     city: formData.get("city"),
-    maxPrice: formData.get("maxPrice"),
+    maxPrice:
+      formData.get("maxPrice") === ""
+        ? ""
+        : Number(formData.get("maxPrice")) * 100,
     fromDate: formData.get("fromDate"),
     toDate: formData.get("toDate"),
     sortBy: formData.get("sortBy"),

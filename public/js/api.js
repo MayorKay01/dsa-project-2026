@@ -2,8 +2,46 @@ import { events, bookings } from "./mockData.js";
 
 const delay = (ms = 200) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const validSortOptions = ["date", "price", "availability"];
+
+function compareEventsByTitleAndId(a, b) {
+  const titleComparison = a.title.localeCompare(b.title);
+
+  if (titleComparison !== 0) {
+    return titleComparison;
+  }
+
+  return a.id.localeCompare(b.id);
+}
+
+function validateDate(value, fieldName) {
+  if (!value) return;
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`${fieldName} must be a valid date.`);
+  }
+}
+
 export async function getEvents(filters = {}) {
   await delay();
+
+  if (filters.sortBy && !validSortOptions.includes(filters.sortBy)) {
+    throw new Error("Invalid sort option.");
+  }
+
+  validateDate(filters.fromDate, "Start date");
+  validateDate(filters.toDate, "End date");
+
+  if (
+    filters.maxPrice !== undefined &&
+    filters.maxPrice !== "" &&
+    (!Number.isSafeInteger(Number(filters.maxPrice)) ||
+      Number(filters.maxPrice) < 0)
+  ) {
+    throw new Error("Maximum price must be a non-negative whole number.");
+  }
 
   let result = events.filter((event) => event.status === "published");
 
@@ -30,13 +68,15 @@ export async function getEvents(filters = {}) {
   }
 
   if (filters.fromDate) {
-    result = result.filter((event) => event.startsAt >= filters.fromDate);
+    result = result.filter(
+      (event) => new Date(event.startsAt) >= new Date(filters.fromDate),
+    );
   }
 
   if (filters.toDate) {
-    result = result.filter(
-      (event) => event.startsAt <= `${filters.toDate}T23:59:59.999Z`,
-    );
+    const endDate = new Date(`${filters.toDate}T23:59:59.999`);
+
+    result = result.filter((event) => new Date(event.startsAt) <= endDate);
   }
 
   if (filters.onlyAvailable) {
@@ -49,19 +89,28 @@ export async function getEvents(filters = {}) {
   result = [...result];
 
   if (filters.sortBy === "date") {
-    result.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+    result.sort(
+      (a, b) =>
+        new Date(a.startsAt) - new Date(b.startsAt) ||
+        compareEventsByTitleAndId(a, b),
+    );
   }
 
   if (filters.sortBy === "price") {
     result.sort(
       (a, b) =>
         Math.min(...a.tiers.map((tier) => tier.priceCents)) -
-        Math.min(...b.tiers.map((tier) => tier.priceCents)),
+          Math.min(...b.tiers.map((tier) => tier.priceCents)) ||
+        compareEventsByTitleAndId(a, b),
     );
   }
 
   if (filters.sortBy === "availability") {
-    result.sort((a, b) => getAvailableSeats(b) - getAvailableSeats(a));
+    result.sort(
+      (a, b) =>
+        getAvailableSeats(b) - getAvailableSeats(a) ||
+        compareEventsByTitleAndId(a, b),
+    );
   }
 
   return result;
@@ -146,6 +195,10 @@ export async function payBooking(bookingId, paymentResult = "success") {
 
   if (paymentResult === "declined") {
     throw new Error("Payment was declined. Please try again.");
+  }
+
+  if (paymentResult !== "success") {
+    throw new Error("Invalid payment result.");
   }
 
   booking.status = "paid";

@@ -72,7 +72,7 @@ function displayEvent(event) {
   eventDetails.append(
     createElement("p", {
       className: "eyebrow",
-      text: `${event.city} · ${event.venue}`,
+      text: `${event.city} | ${event.venue}`,
     }),
     createElement("h1", {
       text: event.title,
@@ -94,7 +94,10 @@ function displayEvent(event) {
     const available = tier.capacity - tier.sold;
 
     const option = createElement("option", {
-      text: `${tier.name} — ${formatPrice(tier.priceCents)} (${available} available)`,
+      text:
+        available === 0
+          ? `${tier.name} - Sold out`
+          : `${tier.name} - ${formatPrice(tier.priceCents)} (${available} available)`,
       attributes: {
         value: tier.id,
         ...(available === 0 ? { disabled: "" } : {}),

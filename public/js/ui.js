@@ -1,22 +1,22 @@
-export function createElement(tag, options = {}, children = []) {
+export function el(tag, props = {}, children = []) {
   const element = document.createElement(tag);
 
-  if (options.className) {
-    element.className = options.className;
+  if (props.className) {
+    element.className = props.className;
   }
 
-  if (options.text !== undefined) {
-    element.textContent = options.text;
+  if (props.text !== undefined) {
+    element.textContent = props.text;
   }
 
-  if (options.attributes) {
-    for (const [name, value] of Object.entries(options.attributes)) {
+  if (props.attributes) {
+    for (const [name, value] of Object.entries(props.attributes)) {
       element.setAttribute(name, value);
     }
   }
 
-  if (options.onClick) {
-    element.addEventListener("click", options.onClick);
+  if (props.onClick) {
+    element.addEventListener("click", props.onClick);
   }
 
   for (const child of children) {

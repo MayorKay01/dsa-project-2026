@@ -256,3 +256,11 @@ The initial listEvents() response returned a bare array. I corrected it to retur
 **What I learned:**
 
 I learned how HTML, CSS and JavaScript work together to create a frontend. I also learned how browser ES modules import functions, how mock API functions simulate server requests, how DOM elements display event data, and how booking and payment workflows can be tested in a browser.
+
+### Build 6 – Tutor requirement alignment
+
+- Reviewed the tutor's Build 6 requirement for the DOM helper.
+- The helper was initially named `createElement`; the tutor specifically required `el(tag, props, children)`.
+- Renamed the helper to `el` in `public/js/ui.js` and updated its imports and usages in `home.js` and `event.js`.
+- Re-ran the full test suite: 75 passed, 0 failed.
+- Verified `git diff --check` reported no errors.

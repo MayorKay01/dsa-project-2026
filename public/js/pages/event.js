@@ -7,7 +7,7 @@ import {
   getAvailableSeats,
 } from "../api.js";
 
-import { createElement, formatPrice, formatDate } from "../ui.js";
+import { el, formatPrice, formatDate } from "../ui.js";
 
 const params = new URLSearchParams(window.location.search);
 const eventId = params.get("id");
@@ -70,20 +70,20 @@ function displayEvent(event) {
   eventDetails.replaceChildren();
 
   eventDetails.append(
-    createElement("p", {
+    el("p", {
       className: "eyebrow",
       text: `${event.city} | ${event.venue}`,
     }),
-    createElement("h1", {
+    el("h1", {
       text: event.title,
     }),
-    createElement("p", {
+    el("p", {
       text: event.description,
     }),
-    createElement("p", {
+    el("p", {
       text: formatDate(event.startsAt),
     }),
-    createElement("p", {
+    el("p", {
       text: `${getAvailableSeats(event)} tickets available in total`,
     }),
   );
@@ -93,7 +93,7 @@ function displayEvent(event) {
   for (const tier of event.tiers) {
     const available = tier.capacity - tier.sold;
 
-    const option = createElement("option", {
+    const option = el("option", {
       text:
         available === 0
           ? `${tier.name} - Sold out`
@@ -149,19 +149,19 @@ async function refreshBookingSummary() {
   const tier = currentEvent.tiers.find((item) => item.id === booking.tierId);
 
   bookingSummary.replaceChildren(
-    createElement("p", {
+    el("p", {
       text: `Booking reference: ${booking.reference}`,
     }),
-    createElement("p", {
+    el("p", {
       text: `Ticket type: ${tier.name}`,
     }),
-    createElement("p", {
+    el("p", {
       text: `Quantity: ${booking.quantity}`,
     }),
-    createElement("p", {
+    el("p", {
       text: `Status: ${booking.status}`,
     }),
-    createElement("p", {
+    el("p", {
       className: "event-price",
       text: `Total: ${formatPrice(tier.priceCents * booking.quantity)}`,
     }),

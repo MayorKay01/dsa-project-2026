@@ -1,5 +1,5 @@
 import { listEvents, getAvailableSeats } from "../api.js";
-import { createElement, formatPrice, formatDate } from "../ui.js";
+import { el, formatPrice, formatDate } from "../ui.js";
 
 const filtersForm = document.querySelector("#filters-form");
 const eventsList = document.querySelector("#events-list");
@@ -29,37 +29,37 @@ function createEventCard(event) {
 
   const availableSeats = getAvailableSeats(event);
 
-  const card = createElement("article", {
+  const card = el("article", {
     className: "event-card",
   });
 
-  const title = createElement("h3", {
+  const title = el("h3", {
     text: event.title,
   });
 
-  const description = createElement("p", {
+  const description = el("p", {
     text: event.description,
   });
 
-  const location = createElement("p", {
+  const location = el("p", {
     className: "event-location",
     text: `${event.venue}, ${event.city}`,
   });
 
-  const date = createElement("p", {
+  const date = el("p", {
     text: formatDate(event.startsAt),
   });
 
-  const price = createElement("p", {
+  const price = el("p", {
     className: "event-price",
     text: `From ${formatPrice(cheapestPrice)}`,
   });
 
-  const availability = createElement("p", {
+  const availability = el("p", {
     text: `${availableSeats} tickets available`,
   });
 
-  const detailsLink = createElement("a", {
+  const detailsLink = el("a", {
     className: "button button-primary",
     text: "View event",
     attributes: {

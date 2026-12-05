@@ -113,7 +113,7 @@ export async function listEvents(filters = {}) {
     );
   }
 
-  return result;
+  return { events: result };
 }
 
 export async function getEvent(eventId) {

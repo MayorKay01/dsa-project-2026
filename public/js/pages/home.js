@@ -86,7 +86,8 @@ async function loadEvents(filters = {}) {
   errorMessage.hidden = true;
 
   try {
-    const events = await listEvents(filters);
+    const response = await listEvents(filters);
+    const events = response.events;
 
     resultsCount.textContent = `${events.length} event(s) found`;
 

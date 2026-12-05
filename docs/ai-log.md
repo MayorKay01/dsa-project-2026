@@ -240,8 +240,7 @@ The CSS file was initially named `style.css`, while both HTML pages referenced `
 
 A ticket-tier option also needed a correction so that only sold-out ticket tiers are disabled.
 
-The mock API function names were initially different from the names specified in the tutor's Build 6 prompt. I renamed getEvents to listEvents, getEventById to getEvent, and payBooking to pay. I updated the page imports, function calls and frontend tests to match.
-
+The initial listEvents() response returned a bare array. I corrected it to return { events: [...] } to match the tutor's API response contract and updated the homepage and frontend tests accordingly.
 **Testing results:**
 
 - JavaScript syntax checks: passed.

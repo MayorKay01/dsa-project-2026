@@ -22,28 +22,28 @@ beforeEach(() => {
 
 describe("Frontend event API", () => {
   it("searches event titles without case sensitivity", async () => {
-    const result = await listEvents({ search: "LAGOS TECH" });
+    const { events: result } = await listEvents({ search: "LAGOS TECH" });
 
     assert.equal(result.length, 1);
     assert.equal(result[0].id, "event-001");
   });
 
   it("searches event venues", async () => {
-    const result = await listEvents({ search: "Landmark" });
+    const { events: result } = await listEvents({ search: "Landmark" });
 
     assert.equal(result.length, 1);
     assert.equal(result[0].id, "event-001");
   });
 
   it("filters events by city without case sensitivity", async () => {
-    const result = await listEvents({ city: "ABUJA" });
+    const { events: result } = await listEvents({ city: "ABUJA" });
 
     assert.equal(result.length, 1);
     assert.equal(result[0].city, "Abuja");
   });
 
   it("filters events by maximum ticket price", async () => {
-    const result = await listEvents({ maxPrice: 150000 });
+    const { events: result } = await listEvents({ maxPrice: 150000 });
 
     assert.deepEqual(
       result.map((event) => event.id),
@@ -52,7 +52,7 @@ describe("Frontend event API", () => {
   });
 
   it("filters events by date range", async () => {
-    const result = await listEvents({
+    const { events: result } = await listEvents({
       fromDate: "2027-07-01",
       toDate: "2027-07-31",
     });
@@ -64,7 +64,7 @@ describe("Frontend event API", () => {
   });
 
   it("excludes sold-out events when onlyAvailable is true", async () => {
-    const result = await listEvents({ onlyAvailable: true });
+    const { events: result } = await listEvents({ onlyAvailable: true });
 
     assert.ok(
       result.every((event) =>
@@ -75,7 +75,7 @@ describe("Frontend event API", () => {
   });
 
   it("sorts events by date", async () => {
-    const result = await listEvents({ sortBy: "date" });
+    const { events: result } = await listEvents({ sortBy: "date" });
 
     assert.deepEqual(
       result.map((event) => event.id),
@@ -84,7 +84,7 @@ describe("Frontend event API", () => {
   });
 
   it("sorts events by cheapest ticket price", async () => {
-    const result = await listEvents({ sortBy: "price" });
+    const { events: result } = await listEvents({ sortBy: "price" });
 
     assert.deepEqual(
       result.map((event) => event.id),
@@ -93,7 +93,7 @@ describe("Frontend event API", () => {
   });
 
   it("sorts events by available seats", async () => {
-    const result = await listEvents({ sortBy: "availability" });
+    const { events: result } = await listEvents({ sortBy: "availability" });
 
     assert.deepEqual(
       result.map((event) => event.id),

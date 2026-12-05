@@ -1,4 +1,4 @@
-﻿# AI Usage Log
+# AI Usage Log
 
 ## Build 1 - Event Ticketing and Booking System
 
@@ -240,6 +240,8 @@ The CSS file was initially named `style.css`, while both HTML pages referenced `
 
 A ticket-tier option also needed a correction so that only sold-out ticket tiers are disabled.
 
+The mock API function names were initially different from the names specified in the tutor's Build 6 prompt. I renamed getEvents to listEvents, getEventById to getEvent, and payBooking to pay. I updated the page imports, function calls and frontend tests to match.
+
 **Testing results:**
 
 - JavaScript syntax checks: passed.
@@ -250,7 +252,7 @@ A ticket-tier option also needed a correction so that only sold-out ticket tiers
 - Booking and checkout: verified.
 - Declined payment and retry: verified.
 - Successful payment: tested.
-- Existing automated tests: 51 passed, 0 failed.
+- Automated tests: 75 passed, 0 failed.
 
 **What I learned:**
 

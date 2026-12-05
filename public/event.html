@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="View event details and book tickets." />
+    <title>Event Details | EventHub</title>
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="module" src="./js/pages/event.js"></script>
+  </head>
+
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./index.html">EventHub</a>
+      <nav aria-label="Main navigation">
+        <a href="./index.html">Browse Events</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <a class="back-link" href="./index.html">← Back to events</a>
+
+      <section id="event-details" class="event-details">
+        <p>Loading event details...</p>
+      </section>
+
+      <section id="booking-section" class="booking-section" hidden>
+        <h2>Book your tickets</h2>
+
+        <form id="booking-form">
+          <div class="form-group">
+            <label for="ticket-tier">Ticket type</label>
+            <select id="ticket-tier" name="tierId" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="quantity">Quantity (1–10)</label>
+            <input
+              id="quantity"
+              name="quantity"
+              type="number"
+              min="1"
+              max="10"
+              value="1"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="customer-name">Your name</label>
+            <input
+              id="customer-name"
+              name="customerName"
+              type="text"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <p id="ticket-availability" aria-live="polite"></p>
+
+          <button id="book-button" type="submit" class="button button-primary">
+            Continue to checkout
+          </button>
+        </form>
+
+        <p id="booking-error" class="error-message" role="alert" hidden></p>
+      </section>
+
+      <section id="checkout-section" class="checkout-section" hidden>
+        <h2>Checkout</h2>
+        <div id="booking-summary"></div>
+
+        <p>
+          Your ticket hold expires in:
+          <strong id="countdown" aria-live="polite">10:00</strong>
+        </p>
+
+        <p class="notice">
+          This is a mock payment demonstration. Do not enter real card details.
+        </p>
+
+        <div class="payment-actions">
+          <button id="pay-success" class="button button-primary" type="button">
+            Simulate successful payment
+          </button>
+
+          <button
+            id="pay-declined"
+            class="button button-secondary"
+            type="button"
+          >
+            Simulate declined payment
+          </button>
+
+          <button
+            id="cancel-booking"
+            class="button button-danger"
+            type="button"
+          >
+            Cancel booking
+          </button>
+        </div>
+
+        <p id="payment-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <p id="event-error" class="error-message" role="alert" hidden></p>
+    </main>
+
+    <footer class="site-footer">
+      <p>EventHub — Discover. Book. Experience.</p>
+    </footer>
+  </body>
+</html>

@@ -1,21 +1,10 @@
+﻿import { requireUser, requireRole } from "./guards.js";
+
 function sendJson(response, statusCode, data) {
   response.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
   });
   response.end(JSON.stringify(data));
-}
-
-function requireUserId(request) {
-  const userId = request.headers["x-user-id"];
-
-  if (!userId || typeof userId !== "string" || !userId.trim()) {
-    const error = new Error("The x-user-id header is required");
-    error.statusCode = 401;
-    error.code = "UNAUTHORIZED";
-    throw error;
-  }
-
-  return userId.trim();
 }
 
 function handleError(error, response) {
@@ -30,6 +19,9 @@ function handleError(error, response) {
       INVALID_STATE: 409,
       INVALID_TRANSITION: 409,
       PAYMENT_DECLINED: 402,
+      EMAIL_TAKEN: 409,
+      INVALID_CREDENTIALS: 401,
+      UNAUTHENTICATED: 401,
     }[error.code] ||
     500;
 
@@ -54,11 +46,52 @@ function route(handler) {
   };
 }
 
-export function registerRoutes(router, { eventService, bookingService }) {
+export function registerRoutes(
+  router,
+  { eventService, bookingService, authService },
+) {
+  router.post(
+    "/api/auth/signup",
+    route(async (request, response) => {
+      const result = await authService.signup(request.body);
+      sendJson(response, 201, { data: result });
+    }),
+  );
+
+  router.post(
+    "/api/auth/login",
+    route(async (request, response) => {
+      const result = await authService.login(request.body);
+      sendJson(response, 200, { data: result });
+    }),
+  );
+
+  router.get(
+    "/api/auth/me",
+    route(async (request, response) => {
+      const user = requireUser(request);
+      const currentUser = await authService.getCurrentUser(user.id);
+      sendJson(response, 200, { data: currentUser });
+    }),
+  );
+
+  router.get(
+    "/api/organizer/events",
+    route(async (request, response) => {
+      const user = requireRole(request, ["organizer"]);
+      const events = await eventService.listOrganizerEvents(user.id);
+
+      sendJson(response, 200, { data: events });
+    }),
+  );
+
   router.post(
     "/api/events",
     route(async (request, response) => {
-      const event = await eventService.createEvent(request.body);
+      const user = requireRole(request, ["organizer"]);
+
+      const event = await eventService.createEvent(request.body, user.id);
+
       sendJson(response, 201, { data: event });
     }),
   );
@@ -114,14 +147,39 @@ export function registerRoutes(router, { eventService, bookingService }) {
         throw error;
       }
 
+      if (event.status !== "published") {
+        let user = null;
+
+        try {
+          user = requireUser(request);
+        } catch {
+          // Unauthenticated visitors cannot view draft events.
+        }
+
+        if (
+          !user ||
+          user.role !== "organizer" ||
+          user.id !== event.organizerId
+        ) {
+          const error = new Error("Event not found");
+          error.code = "NOT_FOUND";
+          throw error;
+        }
+      }
+
       sendJson(response, 200, { data: event });
     }),
   );
-
   router.post(
     "/api/events/:id/tiers",
     route(async (request, response) => {
-      const tier = await eventService.addTier(request.params.id, request.body);
+      const user = requireRole(request, ["organizer"]);
+
+      const tier = await eventService.addTier(
+        request.params.id,
+        request.body,
+        user.id,
+      );
 
       sendJson(response, 201, { data: tier });
     }),
@@ -130,7 +188,10 @@ export function registerRoutes(router, { eventService, bookingService }) {
   router.post(
     "/api/events/:id/publish",
     route(async (request, response) => {
-      const event = await eventService.publishEvent(request.params.id);
+      const user = requireRole(request, ["organizer"]);
+
+      const event = await eventService.publishEvent(request.params.id, user.id);
+
       sendJson(response, 200, { data: event });
     }),
   );
@@ -138,21 +199,56 @@ export function registerRoutes(router, { eventService, bookingService }) {
   router.post(
     "/api/events/:id/unpublish",
     route(async (request, response) => {
-      const event = await eventService.unpublishEvent(request.params.id);
+      const user = requireRole(request, ["organizer"]);
+      const event = await eventService.unpublishEvent(
+        request.params.id,
+        user.id,
+      );
+
       sendJson(response, 200, { data: event });
+    }),
+  );
+
+  router.get(
+    "/api/bookings/mine",
+    route(async (request, response) => {
+      const user = requireRole(request, ["attendee"]);
+      const bookings = await bookingService.listMyBookings(user.id);
+
+      sendJson(response, 200, { data: bookings });
+    }),
+  );
+
+  router.get(
+    "/api/bookings/:reference",
+    route(async (request, response) => {
+      const user = requireRole(request, ["attendee"]);
+
+      const booking = await bookingService.getBooking(
+        request.params.reference,
+        user.id,
+      );
+
+      if (!booking) {
+        const error = new Error("Booking not found");
+        error.code = "NOT_FOUND";
+        throw error;
+      }
+
+      sendJson(response, 200, { data: booking });
     }),
   );
 
   router.post(
     "/api/bookings",
     route(async (request, response) => {
-      const userId = requireUserId(request);
+      const user = requireRole(request, ["attendee"]);
       const { tierId, quantity } = request.body;
 
       const booking = await bookingService.createBooking(
         tierId,
         quantity,
-        userId,
+        user.id,
       );
 
       sendJson(response, 201, { data: booking });
@@ -162,31 +258,31 @@ export function registerRoutes(router, { eventService, bookingService }) {
   router.post(
     "/api/bookings/:reference/pay",
     route(async (request, response) => {
-      const userId = requireUserId(request);
+      const user = requireRole(request, ["attendee"]);
 
-      const result = await bookingService.payForBooking(
+      const booking = await bookingService.payForBooking(
         request.params.reference,
-        userId,
+        user.id,
       );
 
-      if (!result) {
+      if (!booking) {
         const error = new Error("Booking not found");
         error.code = "NOT_FOUND";
         throw error;
       }
 
-      sendJson(response, 200, { data: result });
+      sendJson(response, 200, { data: booking });
     }),
   );
 
   router.post(
     "/api/bookings/:reference/cancel",
     route(async (request, response) => {
-      const userId = requireUserId(request);
+      const user = requireRole(request, ["attendee"]);
 
       const booking = await bookingService.cancelBooking(
         request.params.reference,
-        userId,
+        user.id,
       );
 
       if (!booking) {

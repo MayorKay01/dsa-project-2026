@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { createDatabase } from "../src/db/connection.js";
+import { createSqliteRepository } from "../src/repositories/sqlite.js";
 
 import { createApp } from "../src/http/app.js";
 import { registerRoutes } from "../src/http/routes.js";
@@ -8,19 +10,27 @@ import { createMemoryRepository } from "../src/repositories/memory.js";
 import { createEventService } from "../src/services/eventService.js";
 import { createBookingService } from "../src/services/bookingService.js";
 import { createMockPaymentGateway } from "../src/lib/mockPaymentGateway.js";
+import { createAuthService } from "../src/services/authService.js";
+process.env.JWT_SECRET = "test-only-secret-key-for-build-seven-tests";
 
 async function withServer(options, run) {
-  const repository = createMemoryRepository();
+  const db =
+    options?.repositoryType === "sqlite" ? createDatabase(":memory:") : null;
+
+  const repository = db ? createSqliteRepository(db) : createMemoryRepository();
+
   const paymentGateway = options?.paymentGateway || createMockPaymentGateway();
 
   const eventService = createEventService(repository);
   const bookingService = createBookingService(repository, paymentGateway);
+  const authService = createAuthService(repository);
 
   const app = createApp({
     configureRouter(router) {
       registerRoutes(router, {
         eventService,
         bookingService,
+        authService,
       });
     },
   });
@@ -41,13 +51,36 @@ async function withServer(options, run) {
         else resolve();
       });
     });
+
+    db?.close();
   }
 }
 
 async function createPublishedEvent(baseUrl) {
-  const eventResponse = await fetch(`${baseUrl}/api/events`, {
+  const signupResponse = await fetch(`${baseUrl}/api/auth/signup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Test Organizer",
+      email: "organizer@example.com",
+      password: "password123",
+      role: "organizer",
+    }),
+  });
+
+  assert.equal(signupResponse.status, 201);
+  const {
+    data: { token },
+  } = await signupResponse.json();
+
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+
+  const eventResponse = await fetch(`${baseUrl}/api/events`, {
+    method: "POST",
+    headers,
     body: JSON.stringify({
       title: "JavaScript Conference",
       city: "Lagos",
@@ -61,7 +94,7 @@ async function createPublishedEvent(baseUrl) {
 
   const tierResponse = await fetch(`${baseUrl}/api/events/${event.id}/tiers`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
       name: "Regular",
       priceCents: 500000,
@@ -74,14 +107,370 @@ async function createPublishedEvent(baseUrl) {
 
   const publishResponse = await fetch(
     `${baseUrl}/api/events/${event.id}/publish`,
-    { method: "POST" },
+    {
+      method: "POST",
+      headers,
+    },
   );
 
   assert.equal(publishResponse.status, 200);
 
-  return { event, tier };
+  return { event, tier, token };
 }
 
+async function signupUser(
+  baseUrl,
+  role = "attendee",
+  email = `${role}@example.com`,
+) {
+  const response = await fetch(`${baseUrl}/api/auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Test User",
+      email,
+      password: "password123",
+      role,
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const { data } = await response.json();
+  return data;
+}
+
+async function createDraftEvent(baseUrl) {
+  const { token } = await signupUser(baseUrl, "organizer");
+
+  const response = await fetch(`${baseUrl}/api/events`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      title: "Private Draft Event",
+      city: "Lagos",
+      venue: "Test Venue",
+      startsAt: "2027-06-15T10:00:00.000Z",
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const { data: event } = await response.json();
+  return { event, token };
+}
+
+test("organizers and staff cannot access attendee booking routes", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl);
+
+    const attendee = await signupUser(
+      baseUrl,
+      "attendee",
+      "booking-owner@example.com",
+    );
+
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${attendee.token}`,
+      },
+      body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
+    });
+
+    assert.equal(bookingResponse.status, 201);
+    const { data: booking } = await bookingResponse.json();
+
+    for (const role of ["organizer", "staff"]) {
+      const user = await signupUser(
+        baseUrl,
+        role,
+        `${role}-booking@example.com`,
+      );
+
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${user.token}`,
+      };
+
+      const requests = [
+        fetch(`${baseUrl}/api/bookings/mine`, { headers }),
+        fetch(`${baseUrl}/api/bookings`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
+        }),
+        fetch(`${baseUrl}/api/bookings/${booking.reference}/pay`, {
+          method: "POST",
+          headers,
+        }),
+        fetch(`${baseUrl}/api/bookings/${booking.reference}/cancel`, {
+          method: "POST",
+          headers,
+        }),
+      ];
+
+      const responses = await Promise.all(requests);
+
+      for (const response of responses) {
+        assert.equal(response.status, 403, `${role} should be blocked`);
+      }
+    }
+  });
+});
+test("organizer can view their own draft event", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event, token } = await createDraftEvent(baseUrl);
+
+    const response = await fetch(`${baseUrl}/api/events/${event.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    assert.equal(response.status, 200);
+    const { data } = await response.json();
+    assert.equal(data.status, "draft");
+  });
+});
+
+test("another organizer cannot view a draft event", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event } = await createDraftEvent(baseUrl);
+    const otherOrganizer = await signupUser(
+      baseUrl,
+      "organizer",
+      "other-organizer@example.com",
+    );
+
+    const response = await fetch(`${baseUrl}/api/events/${event.id}`, {
+      headers: {
+        Authorization: `Bearer ${otherOrganizer.token}`,
+      },
+    });
+
+    assert.equal(response.status, 404);
+  });
+});
+
+test("attendee cannot view a draft event", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event } = await createDraftEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+
+    const response = await fetch(`${baseUrl}/api/events/${event.id}`, {
+      headers: {
+        Authorization: `Bearer ${attendee.token}`,
+      },
+    });
+
+    assert.equal(response.status, 404);
+  });
+});
+
+test("unauthenticated visitor cannot view a draft event", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event } = await createDraftEvent(baseUrl);
+
+    const response = await fetch(`${baseUrl}/api/events/${event.id}`);
+
+    assert.equal(response.status, 404);
+  });
+});
+test("signup creates a user without exposing the password hash", async () => {
+  await withServer({}, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "New Attendee",
+        email: "newattendee@example.com",
+        password: "password123",
+      }),
+    });
+
+    assert.equal(response.status, 201);
+
+    const { data } = await response.json();
+
+    assert.equal(data.user.email, "newattendee@example.com");
+    assert.equal(data.user.role, "attendee");
+    assert.ok(data.user.id);
+    assert.ok(data.token);
+    assert.equal("password" in data.user, false);
+    assert.equal("passwordHash" in data.user, false);
+  });
+});
+test("login accepts valid credentials and returns a token", async () => {
+  await withServer({}, async (baseUrl) => {
+    await signupUser(baseUrl);
+
+    const response = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "attendee@example.com",
+        password: "password123",
+      }),
+    });
+
+    assert.equal(response.status, 200);
+
+    const { data } = await response.json();
+
+    assert.equal(data.user.email, "attendee@example.com");
+    assert.ok(data.token);
+  });
+});
+test("login uses the same error for unknown email and wrong password", async () => {
+  await withServer({}, async (baseUrl) => {
+    await signupUser(baseUrl);
+
+    const attempts = [
+      {
+        email: "attendee@example.com",
+        password: "wrongpassword",
+      },
+      {
+        email: "unknown@example.com",
+        password: "password123",
+      },
+    ];
+
+    const results = [];
+
+    for (const credentials of attempts) {
+      const response = await fetch(`${baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(credentials),
+      });
+
+      results.push({
+        status: response.status,
+        body: await response.json(),
+      });
+    }
+
+    assert.equal(results[0].status, 401);
+    assert.equal(results[1].status, 401);
+    assert.equal(results[0].body.error.code, "INVALID_CREDENTIALS");
+    assert.equal(results[1].body.error.code, "INVALID_CREDENTIALS");
+  });
+});
+test("rejects invalid and expired authentication tokens", async () => {
+  await withServer({}, async (baseUrl) => {
+    const invalidResponse = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: "Bearer invalid.token.value" },
+    });
+
+    assert.equal(invalidResponse.status, 401);
+
+    const expiredPayload = Buffer.from(
+      JSON.stringify({
+        sub: "user-123",
+        email: "test@example.com",
+        role: "attendee",
+        iat: 1,
+        exp: 1,
+      }),
+    ).toString("base64url");
+
+    const expiredHeader = Buffer.from(
+      JSON.stringify({ alg: "HS256", typ: "JWT" }),
+    ).toString("base64url");
+
+    const expiredToken = `${expiredHeader}.${expiredPayload}.invalid`;
+
+    const expiredResponse = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${expiredToken}` },
+    });
+
+    assert.equal(expiredResponse.status, 401);
+  });
+});
+test("prevents an attendee from creating an event", async () => {
+  await withServer({}, async (baseUrl) => {
+    const attendee = await signupUser(baseUrl);
+
+    const response = await fetch(`${baseUrl}/api/events`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${attendee.token}`,
+      },
+      body: JSON.stringify({
+        title: "Attendee Event",
+        city: "Lagos",
+        startsAt: "2027-06-15T10:00:00.000Z",
+      }),
+    });
+
+    assert.equal(response.status, 403);
+  });
+});
+test("prevents an organizer from modifying another organizer's event", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event } = await createPublishedEvent(baseUrl);
+
+    const secondOrganizerResponse = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Second Organizer",
+        email: "second-organizer@example.com",
+        password: "password123",
+        role: "organizer",
+      }),
+    });
+
+    assert.equal(secondOrganizerResponse.status, 201);
+
+    const { data } = await secondOrganizerResponse.json();
+
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${data.token}`,
+    };
+
+    const tierResponse = await fetch(
+      `${baseUrl}/api/events/${event.id}/tiers`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          name: "VIP",
+          priceCents: 1000000,
+          capacity: 20,
+        }),
+      },
+    );
+
+    assert.equal(tierResponse.status, 403);
+
+    const publishResponse = await fetch(
+      `${baseUrl}/api/events/${event.id}/publish`,
+      {
+        method: "POST",
+        headers,
+      },
+    );
+
+    assert.equal(publishResponse.status, 403);
+
+    const unpublishResponse = await fetch(
+      `${baseUrl}/api/events/${event.id}/unpublish`,
+      {
+        method: "POST",
+        headers,
+      },
+    );
+
+    assert.equal(unpublishResponse.status, 403);
+  });
+});
 test("creates, publishes and retrieves an event through the API", async () => {
   await withServer({}, async (baseUrl) => {
     const { event } = await createPublishedEvent(baseUrl);
@@ -109,16 +498,96 @@ test("lists published events through the API", async () => {
   });
 });
 
-test("creates a booking and successfully pays for it", async () => {
+test("attendees can only see their own bookings", async () => {
   await withServer({}, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);
+    const attendeeA = await signupUser(baseUrl);
+    const attendeeBResponse = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Second Attendee",
+        email: "second-attendee@example.com",
+        password: "password123",
+      }),
+    });
+
+    assert.equal(attendeeBResponse.status, 201);
+    const { data: attendeeB } = await attendeeBResponse.json();
 
     const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-user-id": "user-123",
+        Authorization: `Bearer ${attendeeA.token}`,
       },
+      body: JSON.stringify({
+        tierId: tier.id,
+        quantity: 1,
+      }),
+    });
+
+    assert.equal(bookingResponse.status, 201);
+
+    const { data: booking } = await bookingResponse.json();
+
+    const ownerBookingResponse = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}`,
+      {
+        headers: { Authorization: `Bearer ${attendeeA.token}` },
+      },
+    );
+
+    assert.equal(ownerBookingResponse.status, 200);
+
+    const { data: ownerBooking } = await ownerBookingResponse.json();
+    assert.equal(ownerBooking.reference, booking.reference);
+
+    const otherAttendeeResponse = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}`,
+      {
+        headers: { Authorization: `Bearer ${attendeeB.token}` },
+      },
+    );
+
+    assert.equal(otherAttendeeResponse.status, 404);
+
+    const { error } = await otherAttendeeResponse.json();
+    assert.equal(error.code, "NOT_FOUND");
+
+    const attendeeAResponse = await fetch(`${baseUrl}/api/bookings/mine`, {
+      headers: { Authorization: `Bearer ${attendeeA.token}` },
+    });
+
+    const attendeeBBookingsResponse = await fetch(
+      `${baseUrl}/api/bookings/mine`,
+      {
+        headers: { Authorization: `Bearer ${attendeeB.token}` },
+      },
+    );
+
+    assert.equal(attendeeAResponse.status, 200);
+    assert.equal(attendeeBBookingsResponse.status, 200);
+
+    const { data: attendeeABookings } = await attendeeAResponse.json();
+    const { data: attendeeBBookings } = await attendeeBBookingsResponse.json();
+
+    assert.equal(attendeeABookings.length, 1);
+    assert.equal(attendeeBBookings.length, 0);
+  });
+});
+test("creates a booking and successfully pays for it", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${attendee.token}`,
+    };
+
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers,
       body: JSON.stringify({
         tierId: tier.id,
         quantity: 2,
@@ -135,7 +604,7 @@ test("creates a booking and successfully pays for it", async () => {
       `${baseUrl}/api/bookings/${booking.reference}/pay`,
       {
         method: "POST",
-        headers: { "x-user-id": "user-123" },
+        headers,
       },
     );
 
@@ -165,13 +634,15 @@ test("prevents a booking from being paid for twice", async () => {
 
   await withServer({ paymentGateway }, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${attendee.token}`,
+    };
 
     const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": "user-123",
-      },
+      headers,
       body: JSON.stringify({
         tierId: tier.id,
         quantity: 1,
@@ -181,7 +652,6 @@ test("prevents a booking from being paid for twice", async () => {
     const { data: booking } = await bookingResponse.json();
 
     const url = `${baseUrl}/api/bookings/${booking.reference}/pay`;
-    const headers = { "x-user-id": "user-123" };
 
     const firstPayment = await fetch(url, {
       method: "POST",
@@ -203,13 +673,25 @@ test("prevents a booking from being paid for twice", async () => {
 test("a user cannot pay for another user's booking", async () => {
   await withServer({}, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);
+    const owner = await signupUser(baseUrl);
+    const anotherUser = await signupUser(
+      baseUrl,
+      "attendee",
+      "another-attendee@example.com",
+    );
+
+    const ownerHeaders = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${owner.token}`,
+    };
+
+    const anotherUserHeaders = {
+      Authorization: `Bearer ${anotherUser.token}`,
+    };
 
     const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": "owner",
-      },
+      headers: ownerHeaders,
       body: JSON.stringify({
         tierId: tier.id,
         quantity: 1,
@@ -222,14 +704,63 @@ test("a user cannot pay for another user's booking", async () => {
       `${baseUrl}/api/bookings/${booking.reference}/pay`,
       {
         method: "POST",
-        headers: { "x-user-id": "another-user" },
+        headers: anotherUserHeaders,
       },
     );
 
-    assert.equal(response.status, 403);
+    assert.equal(response.status, 404);
+  });
+
+  test("a user cannot cancel another user's booking", async () => {
+    await withServer({}, async (baseUrl) => {
+      const { tier } = await createPublishedEvent(baseUrl);
+      const owner = await signupUser(baseUrl);
+      const anotherUser = await signupUser(
+        baseUrl,
+        "attendee",
+        "another-canceller@example.com",
+      );
+
+      const ownerHeaders = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${owner.token}`,
+      };
+
+      const anotherUserHeaders = {
+        Authorization: `Bearer ${anotherUser.token}`,
+      };
+
+      const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          tierId: tier.id,
+          quantity: 1,
+        }),
+      });
+
+      const { data: booking } = await bookingResponse.json();
+
+      const response = await fetch(
+        `${baseUrl}/api/bookings/${booking.reference}/cancel`,
+        {
+          method: "POST",
+          headers: anotherUserHeaders,
+        },
+      );
+
+      assert.equal(response.status, 404);
+
+      const ownerBookings = await fetch(`${baseUrl}/api/bookings/mine`, {
+        headers: ownerHeaders,
+      });
+
+      const { data: bookings } = await ownerBookings.json();
+
+      assert.equal(bookings[0].status, "pending");
+    });
   });
 });
-
 test("a declined payment leaves the booking pending and allows a retry", async () => {
   let chargeCount = 0;
 
@@ -256,13 +787,15 @@ test("a declined payment leaves the booking pending and allows a retry", async (
 
   await withServer({ paymentGateway }, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${attendee.token}`,
+    };
 
     const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": "user-123",
-      },
+      headers,
       body: JSON.stringify({
         tierId: tier.id,
         quantity: 1,
@@ -271,7 +804,6 @@ test("a declined payment leaves the booking pending and allows a retry", async (
 
     const { data: booking } = await bookingResponse.json();
     const url = `${baseUrl}/api/bookings/${booking.reference}/pay`;
-    const headers = { "x-user-id": "user-123" };
 
     const firstAttempt = await fetch(url, {
       method: "POST",
@@ -293,7 +825,7 @@ test("a declined payment leaves the booking pending and allows a retry", async (
   });
 });
 
-test("requires a user ID when creating a booking", async () => {
+test("requires authentication when creating a booking", async () => {
   await withServer({}, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);
 
@@ -313,13 +845,15 @@ test("requires a user ID when creating a booking", async () => {
 test("cancels an unpaid booking through the API", async () => {
   await withServer({}, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${attendee.token}`,
+    };
 
     const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": "user-123",
-      },
+      headers,
       body: JSON.stringify({
         tierId: tier.id,
         quantity: 1,
@@ -330,10 +864,7 @@ test("cancels an unpaid booking through the API", async () => {
 
     const response = await fetch(
       `${baseUrl}/api/bookings/${booking.reference}/cancel`,
-      {
-        method: "POST",
-        headers: { "x-user-id": "user-123" },
-      },
+      { method: "POST", headers },
     );
 
     assert.equal(response.status, 200);
@@ -346,13 +877,15 @@ test("cancels an unpaid booking through the API", async () => {
 test("prevents payment for a cancelled booking", async () => {
   await withServer({}, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${attendee.token}`,
+    };
 
     const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-user-id": "user-123",
-      },
+      headers,
       body: JSON.stringify({
         tierId: tier.id,
         quantity: 1,
@@ -360,7 +893,6 @@ test("prevents payment for a cancelled booking", async () => {
     });
 
     const { data: booking } = await bookingResponse.json();
-    const headers = { "x-user-id": "user-123" };
 
     const cancelResponse = await fetch(
       `${baseUrl}/api/bookings/${booking.reference}/cancel`,
@@ -378,5 +910,193 @@ test("prevents payment for a cancelled booking", async () => {
 
     const result = await paymentResponse.json();
     assert.equal(result.error.code, "INVALID_TRANSITION");
+  });
+});
+
+test("organizer sees only their own events", async () => {
+  await withServer({}, async (baseUrl) => {
+    const organizerA = await createPublishedEvent(baseUrl);
+
+    const signupB = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Second Organizer",
+        email: "organizer-b@example.com",
+        password: "password123",
+        role: "organizer",
+      }),
+    });
+
+    assert.equal(signupB.status, 201);
+
+    const {
+      data: { token: tokenB },
+    } = await signupB.json();
+
+    const eventBResponse = await fetch(`${baseUrl}/api/events`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        title: "Second Organizer Event",
+        city: "Abuja",
+        venue: "City Centre",
+        startsAt: "2027-07-20T10:00:00.000Z",
+      }),
+    });
+
+    assert.equal(eventBResponse.status, 201);
+
+    const { data: eventB } = await eventBResponse.json();
+
+    const responseA = await fetch(`${baseUrl}/api/organizer/events`, {
+      headers: {
+        Authorization: `Bearer ${organizerA.token}`,
+      },
+    });
+
+    assert.equal(responseA.status, 200);
+
+    const { data: eventsA } = await responseA.json();
+
+    assert.ok(eventsA.some((event) => event.id === organizerA.event.id));
+    assert.ok(!eventsA.some((event) => event.id === eventB.id));
+  });
+});
+
+test("organizer events endpoint rejects attendees and unauthenticated users", async () => {
+  await withServer({}, async (baseUrl) => {
+    const attendee = await signupUser(baseUrl, "attendee");
+
+    const attendeeResponse = await fetch(`${baseUrl}/api/organizer/events`, {
+      headers: {
+        Authorization: `Bearer ${attendee.token}`,
+      },
+    });
+
+    assert.equal(attendeeResponse.status, 403);
+
+    const unauthenticatedResponse = await fetch(
+      `${baseUrl}/api/organizer/events`,
+    );
+
+    assert.equal(unauthenticatedResponse.status, 401);
+  });
+});
+
+test("SQLite: authentication and organizer event ownership work", async () => {
+  await withServer({ repositoryType: "sqlite" }, async (baseUrl) => {
+    const organizer = await createPublishedEvent(baseUrl);
+
+    const organizerResponse = await fetch(`${baseUrl}/api/organizer/events`, {
+      headers: {
+        Authorization: `Bearer ${organizer.token}`,
+      },
+    });
+
+    assert.equal(organizerResponse.status, 200);
+
+    const { data: events } = await organizerResponse.json();
+
+    assert.ok(events.some((event) => event.id === organizer.event.id));
+
+    const attendee = await signupUser(
+      baseUrl,
+      "attendee",
+      "sqlite-attendee@example.com",
+    );
+
+    const attendeeResponse = await fetch(`${baseUrl}/api/organizer/events`, {
+      headers: {
+        Authorization: `Bearer ${attendee.token}`,
+      },
+    });
+
+    assert.equal(attendeeResponse.status, 403);
+  });
+});
+
+test("signup rejects invalid email addresses", async () => {
+  await withServer({}, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Test User",
+        email: "not-an-email",
+        password: "password123",
+        role: "attendee",
+      }),
+    });
+
+    assert.equal(response.status, 400);
+
+    const result = await response.json();
+    assert.equal(result.error.code, "VALIDATION");
+  });
+});
+
+test("signup rejects passwords shorter than eight characters", async () => {
+  await withServer({}, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Test User",
+        email: "short@example.com",
+        password: "short",
+        role: "attendee",
+      }),
+    });
+
+    assert.equal(response.status, 400);
+
+    const result = await response.json();
+    assert.equal(result.error.code, "VALIDATION");
+  });
+});
+
+test("signup rejects unknown account roles", async () => {
+  await withServer({}, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Test User",
+        email: "unknown@example.com",
+        password: "password123",
+        role: "administrator",
+      }),
+    });
+
+    assert.equal(response.status, 400);
+
+    const result = await response.json();
+    assert.equal(result.error.code, "VALIDATION");
+  });
+});
+
+test("signup rejects duplicate emails regardless of letter casing", async () => {
+  await withServer({}, async (baseUrl) => {
+    await signupUser(baseUrl, "attendee", "Mayowa@example.com");
+
+    const response = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Another User",
+        email: "MAYOWA@EXAMPLE.COM",
+        password: "password123",
+        role: "attendee",
+      }),
+    });
+
+    assert.equal(response.status, 409);
+
+    const result = await response.json();
+    assert.equal(result.error.code, "EMAIL_TAKEN");
   });
 });

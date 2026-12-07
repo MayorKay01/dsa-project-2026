@@ -1,4 +1,4 @@
-﻿import {
+import {
   getEvent,
   createBooking,
   getBookingById,
@@ -40,6 +40,7 @@ const eventError = document.querySelector("#event-error");
 
 let currentEvent = null;
 let currentBooking = null;
+const waitlistCountdownTimers = new Set();
 
 function calculateRefundPreview(amountCents, startsAt) {
   const timeUntilEvent = Date.parse(startsAt) - Date.now();
@@ -263,6 +264,11 @@ cancelButton.addEventListener("click", async () => {
 });
 
 function renderWaitlistOffers(entries) {
+  for (const timer of waitlistCountdownTimers) {
+    clearInterval(timer);
+  }
+  waitlistCountdownTimers.clear();
+
   waitlistOffersList.replaceChildren();
 
   const eventEntries = entries.filter((entry) => {
@@ -307,6 +313,7 @@ function renderWaitlistOffers(entries) {
 
       updateCountdown();
       const countdownTimer = setInterval(updateCountdown, 1000);
+      waitlistCountdownTimers.add(countdownTimer);
 
       acceptButton.addEventListener("click", async () => {
         acceptButton.disabled = true;

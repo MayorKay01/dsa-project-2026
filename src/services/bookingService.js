@@ -92,6 +92,15 @@ export function createBookingService(
       }
 
       if (
+        booking.status === "cancelled" &&
+        booking.cancellationReason === "hold_expired"
+      ) {
+        const error = new Error("Booking hold has expired");
+        error.code = "BOOKING_EXPIRED";
+        throw error;
+      }
+
+      if (
         booking.status === "pending" &&
         Number.isFinite(booking.expiresAt) &&
         clock.now() >= booking.expiresAt

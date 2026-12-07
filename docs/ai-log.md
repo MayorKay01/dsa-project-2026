@@ -323,3 +323,35 @@ A booking ownership check for cancellation initially returned `FORBIDDEN`. The t
 **What I learned:**
 
 I learned the difference between authentication and authorization, how passwords can be securely hashed, and how signed tokens are used to authenticate API requests. I also learned how role-based access control protects different parts of an application, how ownership checks protect users' data, and how a frontend communicates with a real backend API using `fetch`. I gained more experience working with SQLite transactions, persistent storage, automated testing and debugging a connected full-stack application.
+
+## Build 8 — Refunds, Waitlist and Booking Expiry
+
+**Implementation:**
+
+- Added a controllable clock for predictable time-based tests.
+- Implemented refund policies: 100% at least 7 days before an event, 50% at least 2 days before, and 0% under 2 days.
+- Added paid booking cancellation, mock refunds and protection against duplicate cancellation.
+- Implemented FIFO waitlists with timed ticket offers.
+- Added offer acceptance, expiry and automatic progression to the next person.
+- Added automatic expiry of unpaid booking holds and release of reserved seats.
+- Integrated waitlist endpoints and frontend refund previews, waitlist joining and offer countdowns.
+
+**Issues and changes:**
+
+- Fixed expired bookings returning `INVALID_TRANSITION` instead of `BOOKING_EXPIRED` when payment was attempted after maintenance had already expired the booking.
+- Added tests to verify that cancelling twice does not release seats more than once.
+- Improved frontend countdown handling by clearing old intervals before rendering updated offers.
+
+**Testing results:**
+
+- Refund policy boundary tests: passed.
+- Waitlist FIFO and duplicate-entry tests: passed.
+- Offer expiry and progression tests: passed.
+- Unpaid booking expiry tests: passed.
+- Full automated test suite: 123 passed, 0 failed.
+- JavaScript syntax checks: passed.
+- `git diff --check`: passed.
+
+**What I learned:**
+
+I learned how to implement time-based business rules, calculate refunds using exact date boundaries, manage FIFO waitlists, reserve seats during timed offers, and expire unpaid bookings. I also gained experience using controllable clocks for testing, preventing duplicate seat releases, and coordinating background maintenance jobs with repository and service logic.

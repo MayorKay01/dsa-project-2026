@@ -5,6 +5,9 @@ import {
   pay,
   cancelBooking,
   getAvailableSeats,
+  joinWaitlist,
+  acceptWaitlistOffer,
+  listMyWaitlistEntries,
 } from "../api.js";
 
 import { el, formatPrice, formatDate } from "../ui.js";
@@ -19,10 +22,15 @@ const ticketTier = document.querySelector("#ticket-tier");
 const quantityInput = document.querySelector("#quantity");
 const availabilityText = document.querySelector("#ticket-availability");
 const bookButton = document.querySelector("#book-button");
+const waitlistButton = document.querySelector("#waitlist-button");
+const waitlistMessage = document.querySelector("#waitlist-message");
+const waitlistOffersSection = document.querySelector("#waitlist-offers");
+const waitlistOffersList = document.querySelector("#waitlist-offers-list");
 const bookingError = document.querySelector("#booking-error");
 
 const checkoutSection = document.querySelector("#checkout-section");
 const bookingSummary = document.querySelector("#booking-summary");
+const refundPreview = document.querySelector("#refund-preview");
 const paymentMessage = document.querySelector("#payment-message");
 
 const paySuccessButton = document.querySelector("#pay-success");
@@ -32,7 +40,20 @@ const eventError = document.querySelector("#event-error");
 
 let currentEvent = null;
 let currentBooking = null;
+const waitlistCountdownTimers = new Set();
 
+function calculateRefundPreview(amountCents, startsAt) {
+  const timeUntilEvent = Date.parse(startsAt) - Date.now();
+  const oneDay = 24 * 60 * 60 * 1000;
+
+  if (timeUntilEvent <= 0) return 0;
+  if (timeUntilEvent >= 7 * oneDay) return amountCents;
+  if (timeUntilEvent >= 2 * oneDay) {
+    return Math.floor(amountCents * 0.5);
+  }
+
+  return 0;
+}
 function showError(element, message) {
   element.textContent = message;
   element.hidden = false;
@@ -46,21 +67,22 @@ function updateAvailability() {
   if (!selectedTier) {
     availabilityText.textContent = "No ticket tier selected.";
     bookButton.disabled = true;
+    waitlistButton.hidden = true;
     return;
   }
 
   const available = selectedTier.capacity - selectedTier.sold;
+  const quantity = Number(quantityInput.value);
 
   availabilityText.textContent = `${available} ticket(s) available`;
 
-  const quantity = Number(quantityInput.value);
+  const validQuantity =
+    Number.isInteger(quantity) && quantity >= 1 && quantity <= 10;
 
-  bookButton.disabled =
-    available < 1 ||
-    !Number.isInteger(quantity) ||
-    quantity < 1 ||
-    quantity > 10 ||
-    quantity > available;
+  bookButton.disabled = available < 1 || !validQuantity || quantity > available;
+
+  waitlistButton.hidden = available > 0;
+  waitlistButton.disabled = !validQuantity;
 }
 
 function displayEvent(event) {
@@ -97,7 +119,6 @@ function displayEvent(event) {
           : `${tier.name} - ${formatPrice(tier.priceCents)} (${available} available)`,
       attributes: {
         value: tier.id,
-        ...(available === 0 ? { disabled: "" } : {}),
       },
     });
 
@@ -117,6 +138,13 @@ async function refreshBookingSummary() {
   }
 
   currentBooking = booking;
+
+  const refundCents = calculateRefundPreview(
+    booking.totalCents,
+    currentEvent.startsAt,
+  );
+
+  refundPreview.textContent = `Estimated refund if cancelled now: ${formatPrice(refundCents)}`;
 
   const tier = currentEvent.tiers.find((item) => item.id === booking.tierId);
 
@@ -164,6 +192,7 @@ bookingForm.addEventListener("submit", async (event) => {
 
     displayEvent(currentEvent);
     await showCheckout(booking);
+    await refreshWaitlistOffers();
   } catch (error) {
     showError(bookingError, error.message);
     updateAvailability();
@@ -172,6 +201,25 @@ bookingForm.addEventListener("submit", async (event) => {
 
 ticketTier.addEventListener("change", updateAvailability);
 quantityInput.addEventListener("input", updateAvailability);
+
+waitlistButton.addEventListener("click", async () => {
+  waitlistMessage.textContent = "";
+  waitlistButton.disabled = true;
+
+  try {
+    const entry = await joinWaitlist(
+      ticketTier.value,
+      Number(quantityInput.value),
+    );
+
+    waitlistMessage.textContent = `You joined the waitlist. Your position is ${entry.position}.`;
+    await refreshWaitlistOffers();
+  } catch (error) {
+    waitlistMessage.textContent = error.message;
+  } finally {
+    updateAvailability();
+  }
+});
 
 paySuccessButton.addEventListener("click", async () => {
   paymentMessage.textContent = "";
@@ -184,27 +232,135 @@ paySuccessButton.addEventListener("click", async () => {
       "Payment successful! Your booking is confirmed.";
 
     paySuccessButton.disabled = true;
-    cancelButton.disabled = true;
   } catch (error) {
     paymentMessage.textContent = error.message;
   }
 });
 
 cancelButton.addEventListener("click", async () => {
+  const confirmed = window.confirm(
+    `${refundPreview.textContent}\n\nAre you sure you want to cancel this booking?`,
+  );
+
+  if (!confirmed) return;
+
   paymentMessage.textContent = "";
+  cancelButton.disabled = true;
 
   try {
-    await cancelBooking(currentBooking.reference);
+    const cancelledBooking = await cancelBooking(currentBooking.reference);
     await refreshBookingSummary();
+    const handoffNotice =
+      cancelledBooking.waitlistHandoffStatus === "pending"
+        ? " The waitlist update is pending and will retry automatically."
+        : "";
 
-    paymentMessage.textContent = "Your booking has been cancelled.";
+    if (cancelledBooking.refundStatus === "succeeded") {
+      const amount = formatPrice(cancelledBooking.refundCents);
+      paymentMessage.textContent = `Your booking was cancelled. A refund of ${amount} was issued.${handoffNotice}`;
+      refundPreview.textContent = `Actual refund: ${amount}`;
+    } else if (cancelledBooking.refundStatus === "failed") {
+      const amount = formatPrice(cancelledBooking.refundCents);
+      paymentMessage.textContent = `Your booking was cancelled, but the refund of ${amount} failed. Please contact support.${handoffNotice}`;
+      refundPreview.textContent = `Refund failed: ${amount}`;
+    } else if (cancelledBooking.refundCents === 0) {
+      paymentMessage.textContent =
+        `Your booking was cancelled. No refund is due under the policy.${handoffNotice}`;
+      refundPreview.textContent = "Actual refund: none";
+    } else {
+      paymentMessage.textContent = `Your booking has been cancelled.${handoffNotice}`;
+    }
 
     paySuccessButton.disabled = true;
     cancelButton.disabled = true;
   } catch (error) {
     paymentMessage.textContent = error.message;
+    cancelButton.disabled = false;
   }
 });
+
+function renderWaitlistOffers(entries) {
+  for (const timer of waitlistCountdownTimers) {
+    clearInterval(timer);
+  }
+  waitlistCountdownTimers.clear();
+
+  waitlistOffersList.replaceChildren();
+
+  const eventEntries = entries.filter((entry) => {
+    const tier = currentEvent.tiers.find((item) => item.id === entry.tierId);
+    return tier && ["waiting", "offered"].includes(entry.status);
+  });
+
+  waitlistOffersSection.hidden = eventEntries.length === 0;
+
+  for (const entry of eventEntries) {
+    const tier = currentEvent.tiers.find((item) => item.id === entry.tierId);
+    const container = el("div", { className: "waitlist-offer" });
+
+    const status = el("p", {
+      text:
+        entry.status === "offered"
+          ? `${tier.name}: Your offer is ready!`
+          : `${tier.name}: Waiting for available tickets.`,
+    });
+
+    container.append(status);
+
+    if (entry.status === "offered") {
+      const countdown = el("p", { text: "" });
+      const acceptButton = el("button", {
+        text: "Accept offer",
+        className: "button button-primary",
+        attributes: { type: "button" },
+      });
+
+      function updateCountdown() {
+        const remaining = Math.max(0, entry.offerExpiresAt - Date.now());
+        const minutes = Math.floor(remaining / 60000);
+        const seconds = Math.floor((remaining % 60000) / 1000);
+
+        countdown.textContent =
+          remaining > 0
+            ? `Offer expires in ${minutes}:${String(seconds).padStart(2, "0")}`
+            : "Offer expired. Refreshing offers...";
+        acceptButton.disabled = remaining <= 0;
+      }
+
+      updateCountdown();
+      const countdownTimer = setInterval(updateCountdown, 1000);
+      waitlistCountdownTimers.add(countdownTimer);
+
+      acceptButton.addEventListener("click", async () => {
+        acceptButton.disabled = true;
+
+        try {
+          await acceptWaitlistOffer(entry.id);
+          clearInterval(countdownTimer);
+          waitlistMessage.textContent =
+            "Offer accepted. Your booking is ready.";
+          await refreshWaitlistOffers();
+        } catch (error) {
+          waitlistMessage.textContent = error.message;
+          await refreshWaitlistOffers();
+        }
+      });
+
+      container.append(countdown, acceptButton);
+    }
+
+    waitlistOffersList.append(container);
+  }
+}
+
+async function refreshWaitlistOffers() {
+  try {
+    const entries = await listMyWaitlistEntries();
+    renderWaitlistOffers(entries);
+  } catch (error) {
+    waitlistMessage.textContent = error.message;
+  }
+}
 
 async function loadEvent() {
   if (!eventId) {
@@ -221,6 +377,8 @@ async function loadEvent() {
     }
 
     displayEvent(currentEvent);
+    await refreshWaitlistOffers();
+    setInterval(refreshWaitlistOffers, 15000);
   } catch (error) {
     showError(eventError, error.message);
   }

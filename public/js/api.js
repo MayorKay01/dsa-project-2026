@@ -110,6 +110,10 @@ export async function listMyBookings() {
   return request("/api/bookings/mine", {}, true);
 }
 
+export async function listMyWaitlistEntries() {
+  return request("/api/waitlist/mine", {}, true);
+}
+
 export async function getBookingById(reference) {
   const bookings = await listMyBookings();
 
@@ -201,6 +205,27 @@ export async function unpublishEvent(eventId) {
   return request(
     `/api/events/${encodeURIComponent(eventId)}/unpublish`,
     { method: "POST" },
+    true,
+  );
+}
+
+export async function joinWaitlist(tierId, quantity) {
+  return request(
+    "/api/waitlist",
+    {
+      method: "POST",
+      body: JSON.stringify({ tierId, quantity }),
+    },
+    true,
+  );
+}
+
+export async function acceptWaitlistOffer(entryId) {
+  return request(
+    `/api/waitlist/${encodeURIComponent(entryId)}/accept`,
+    {
+      method: "POST",
+    },
     true,
   );
 }

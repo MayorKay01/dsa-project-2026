@@ -22,6 +22,13 @@ function handleError(error, response) {
       EMAIL_TAKEN: 409,
       INVALID_CREDENTIALS: 401,
       UNAUTHENTICATED: 401,
+      NOT_SOLD_OUT: 409,
+      ALREADY_ON_WAITLIST: 409,
+      OFFER_EXPIRED: 409,
+      TIER_NOT_FOUND: 404,
+      BOOKING_EXPIRED: 409,
+      EVENT_STARTED: 409,
+      ALREADY_CANCELLED: 409,
     }[error.code] ||
     500;
 
@@ -48,7 +55,7 @@ function route(handler) {
 
 export function registerRoutes(
   router,
-  { eventService, bookingService, authService },
+  { eventService, bookingService, authService, waitlistService },
 ) {
   router.post(
     "/api/auth/signup",
@@ -255,6 +262,33 @@ export function registerRoutes(
     }),
   );
 
+  router.get(
+    "/api/waitlist/mine",
+    route(async (request, response) => {
+      const user = requireRole(request, ["attendee"]);
+
+      const entries = await waitlistService.listMyEntries(user.id);
+
+      sendJson(response, 200, { data: entries });
+    }),
+  );
+
+  router.post(
+    "/api/waitlist",
+    route(async (request, response) => {
+      const user = requireRole(request, ["attendee"]);
+      const { tierId, quantity } = request.body;
+
+      const entry = await waitlistService.joinWaitlist(
+        tierId,
+        user.id,
+        quantity,
+      );
+
+      sendJson(response, 201, { data: entry });
+    }),
+  );
+
   router.post(
     "/api/bookings/:reference/pay",
     route(async (request, response) => {
@@ -272,6 +306,20 @@ export function registerRoutes(
       }
 
       sendJson(response, 200, { data: booking });
+    }),
+  );
+
+  router.post(
+    "/api/waitlist/:id/accept",
+    route(async (request, response) => {
+      const user = requireRole(request, ["attendee"]);
+
+      const booking = await waitlistService.acceptOffer(
+        request.params.id,
+        user.id,
+      );
+
+      sendJson(response, 201, { data: booking });
     }),
   );
 

@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { config } from "../config.js";
 
 const schemaPath = fileURLToPath(new URL("./schema.sql", import.meta.url));
 
@@ -24,6 +25,54 @@ function migrateDatabase(database) {
     "TEXT NOT NULL DEFAULT 'attendee'",
   );
   addColumnIfMissing(database, "events", "organizer_id", "TEXT");
+
+  addColumnIfMissing(
+    database,
+    "bookings",
+    "created_at",
+    "INTEGER NOT NULL DEFAULT 0",
+  );
+  addColumnIfMissing(
+    database,
+    "bookings",
+    "expires_at",
+    "INTEGER NOT NULL DEFAULT 0",
+  );
+  addColumnIfMissing(database, "bookings", "refund_cents", "INTEGER");
+  addColumnIfMissing(database, "bookings", "refund_reference", "TEXT");
+  addColumnIfMissing(
+    database,
+    "bookings",
+    "refund_status",
+    "TEXT NOT NULL DEFAULT 'not_required' CHECK (refund_status IN ('not_required', 'pending', 'succeeded', 'failed'))",
+  );
+  addColumnIfMissing(database, "bookings", "cancelled_at", "INTEGER");
+  addColumnIfMissing(database, "bookings", "cancellation_reason", "TEXT");
+  addColumnIfMissing(
+    database,
+    "bookings",
+    "waitlist_handoff_status",
+    "TEXT NOT NULL DEFAULT 'completed' CHECK (waitlist_handoff_status IN ('pending', 'completed'))",
+  );
+  addColumnIfMissing(
+    database,
+    "waitlist_entries",
+    "handoff_status",
+    "TEXT NOT NULL DEFAULT 'completed' CHECK (handoff_status IN ('pending', 'completed'))",
+  );
+
+  const now = Date.now();
+
+  database
+    .prepare(
+      `
+    UPDATE bookings
+    SET created_at = ?,
+        expires_at = ?
+    WHERE created_at = 0
+  `,
+    )
+    .run(now, now + config.bookingHoldMs);
 }
 
 export function createDatabase(

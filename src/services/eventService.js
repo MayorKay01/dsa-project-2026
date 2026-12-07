@@ -6,24 +6,25 @@ export function createEventService(repository) {
   }
 
   return {
-    async createEvent(input) {
-      return repository.createEvent(input);
+    async createEvent(input, organizerId) {
+      return repository.createEvent(input, organizerId);
     },
 
     async getEvent(eventId) {
       return repository.getEventById(eventId);
     },
-
-    async addTier(eventId, input) {
-      return repository.addTier(eventId, input);
+    async listOrganizerEvents(organizerId) {
+      return repository.listEventsByOrganizer(organizerId);
+    },
+    async addTier(eventId, input, organizerId) {
+      return repository.addTier(eventId, input, organizerId);
+    },
+    async publishEvent(eventId, organizerId) {
+      return repository.publishEvent(eventId, organizerId);
     },
 
-    async publishEvent(eventId) {
-      return repository.publishEvent(eventId);
-    },
-
-    async unpublishEvent(eventId) {
-      return repository.unpublishEvent(eventId);
+    async unpublishEvent(eventId, organizerId) {
+      return repository.unpublishEvent(eventId, organizerId);
     },
 
     async listEvents(options = {}) {

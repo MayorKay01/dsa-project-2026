@@ -9,23 +9,41 @@ test("50 simultaneous booking attempts cannot oversell tickets", async () => {
   const repository = createSqliteRepository(db);
 
   try {
+    const organizer = await repository.createUser({
+      name: "Test Organizer",
+      email: "organizer@example.com",
+      passwordHash: "test-hash",
+      role: "organizer",
+    });
+
     const event = await repository.createEvent({
       title: "Concurrency Test",
       city: "Lagos",
       venue: "Test Venue",
       startsAt: "2027-06-15T10:00:00.000Z",
-    });
+    }, organizer.id);
 
     const tier = await repository.addTier(event.id, {
       name: "Limited Ticket",
       priceCents: 5000,
       capacity: 1,
-    });
+    }, organizer.id);
 
-    await repository.publishEvent(event.id);
+    await repository.publishEvent(event.id, organizer.id);
 
-    const attempts = Array.from({ length: 50 }, (_, index) =>
-      repository.bookTickets(tier.id, 1, `customer-${index}`),
+    const customers = await Promise.all(
+      Array.from({ length: 50 }, (_, index) =>
+        repository.createUser({
+          name: `Customer ${index}`,
+          email: `customer-${index}@example.com`,
+          passwordHash: "test-hash",
+          role: "attendee",
+        }),
+      ),
+    );
+
+    const attempts = customers.map((customer) =>
+      repository.bookTickets(tier.id, 1, customer.id),
     );
 
     const results = await Promise.allSettled(attempts);

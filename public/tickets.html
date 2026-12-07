@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Tickets | EventHub</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <script type="module" src="./js/pages/tickets.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="./index.html">EventHub</a>
+    <nav>
+      <a href="./index.html">Browse Events</a>
+      <a href="./tickets.html">My Tickets</a>
+      <button id="logout-button" type="button">Log out</button>
+    </nav>
+  </header>
+
+  <main class="page-container">
+    <section class="page-heading">
+      <h1>My Tickets</h1>
+      <p>View your bookings and payment status.</p>
+    </section>
+
+    <p id="tickets-loading">Loading your tickets...</p>
+    <p id="tickets-error" role="alert" hidden></p>
+    <p id="tickets-empty" hidden>You haven't booked any tickets yet.</p>
+    <section id="tickets-list" aria-live="polite"></section>
+  </main>
+</body>
+</html>

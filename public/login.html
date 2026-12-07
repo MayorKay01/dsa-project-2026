@@ -1,0 +1,123 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Sign in or create your EventHub account."
+    />
+    <title>EventHub | Account</title>
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="module" src="./js/pages/login.js"></script>
+  </head>
+
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./index.html">EventHub</a>
+      <nav aria-label="Main navigation">
+        <a href="./index.html">Browse Events</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="filters-section">
+        <h1>Welcome to EventHub</h1>
+        <p>Sign in to your account or create a new one.</p>
+
+        <div class="filter-actions">
+          <button id="show-login" class="button button-primary" type="button">
+            Log in
+          </button>
+          <button id="show-signup" class="button button-secondary" type="button">
+            Sign up
+          </button>
+        </div>
+
+        <form id="login-form">
+          <h2>Log in</h2>
+
+          <div class="form-group">
+            <label for="login-email">Email</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <button id="login-button" class="button button-primary" type="submit">
+            Log in
+          </button>
+          <p id="login-error" class="error-message" role="alert" hidden></p>
+        </form>
+
+        <form id="signup-form" hidden>
+          <h2>Create account</h2>
+
+          <div class="form-group">
+            <label for="signup-name">Full name</label>
+            <input
+              id="signup-name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="signup-email">Email</label>
+            <input
+              id="signup-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="signup-password">Password (at least 8 characters)</label>
+            <input
+              id="signup-password"
+              name="password"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="signup-role">Account type</label>
+            <select id="signup-role" name="role" required>
+              <option value="attendee">Attendee</option>
+              <option value="organizer">Organizer</option>
+            </select>
+          </div>
+
+          <button id="signup-button" class="button button-primary" type="submit">
+            Create account
+          </button>
+          <p id="signup-error" class="error-message" role="alert" hidden></p>
+        </form>
+
+        <p id="auth-message" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+  </body>
+</html>

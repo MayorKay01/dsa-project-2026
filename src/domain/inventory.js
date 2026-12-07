@@ -18,7 +18,10 @@ function validateDate(value) {
   parseIsoDate(value, "Event date", false);
 }
 
-export function createEvent(store, { title, city, venue = "", startsAt } = {}) {
+export function createEvent(
+  store,
+  { title, city, venue = "", startsAt, organizerId = null } = {},
+) {
   if (
     typeof title !== "string" ||
     !title.trim() ||
@@ -41,6 +44,7 @@ export function createEvent(store, { title, city, venue = "", startsAt } = {}) {
     venue: venue.trim(),
     startsAt,
     status: "draft",
+    organizerId,
     tierIds: [],
   };
 

@@ -13,6 +13,7 @@ function mapEvent(row) {
     venue: row.venue,
     startsAt: row.starts_at,
     status: row.status,
+    organizerId: row.organizer_id ?? null,
     tierIds: [],
   };
 }
@@ -44,11 +45,81 @@ function mapBooking(row) {
   };
 }
 
+function mapUser(row) {
+  if (!row) return null;
+
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    passwordHash: row.password_hash,
+    role: row.role,
+  };
+}
+
+function withTransaction(db, operation) {
+  db.exec("BEGIN IMMEDIATE");
+
+  try {
+    const result = operation();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // Preserve the original error.
+    }
+
+    throw error;
+  }
+}
+
 export function createSqliteRepository(database = createDatabase()) {
   const db = database;
 
   return {
-    async createEvent(input = {}) {
+    async createUser({ name, email, passwordHash, role = "attendee" }) {
+      const user = {
+        id: newId(),
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        passwordHash,
+        role,
+      };
+
+      try {
+        db.prepare(
+          `
+      INSERT INTO users (id, name, email, password_hash, role)
+      VALUES (?, ?, ?, ?, ?)
+      `,
+        ).run(user.id, user.name, user.email, user.passwordHash, user.role);
+      } catch (error) {
+        if (error.code === "ERR_SQLITE_CONSTRAINT_UNIQUE") {
+          throw new DomainError("EMAIL_TAKEN", "Email is already registered");
+        }
+
+        throw error;
+      }
+
+      return user;
+    },
+
+    async getUserByEmail(email) {
+      const row = db
+        .prepare("SELECT * FROM users WHERE email = ?")
+        .get(email.trim().toLowerCase());
+
+      return mapUser(row);
+    },
+
+    async getUserById(userId) {
+      const row = db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
+
+      return mapUser(row);
+    },
+    async createEvent(input = {}, organizerId = null) {
       const { title, city, venue = "", startsAt } = input;
 
       if (
@@ -75,13 +146,14 @@ export function createSqliteRepository(database = createDatabase()) {
         venue: venue.trim(),
         startsAt,
         status: "draft",
+        organizerId,
         tierIds: [],
       };
 
       db.prepare(
         `
-        INSERT INTO events (id, title, city, venue, starts_at, status)
-        VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO events (id, title, city, venue, starts_at, status, organizer_id)
+VALUES (?, ?, ?, ?, ?, ?, ?)
         `,
       ).run(
         event.id,
@@ -90,6 +162,7 @@ export function createSqliteRepository(database = createDatabase()) {
         event.venue,
         event.startsAt,
         event.status,
+        organizerId,
       );
 
       return event;
@@ -103,19 +176,31 @@ export function createSqliteRepository(database = createDatabase()) {
       const event = mapEvent(row);
 
       const tiers = db
-        .prepare("SELECT id FROM ticket_tiers WHERE event_id = ?")
-        .all(eventId);
+        .prepare("SELECT * FROM ticket_tiers WHERE event_id = ?")
+        .all(eventId)
+        .map(mapTier);
 
       event.tierIds = tiers.map((tier) => tier.id);
+      event.tiers = tiers.map((tier) => ({
+        id: tier.id,
+        name: tier.name,
+        priceCents: tier.priceCents,
+        capacity: tier.capacity,
+        sold: tier.sold,
+      }));
 
       return event;
     },
 
-    async addTier(eventId, input = {}) {
+    async addTier(eventId, input = {}, organizerId = null) {
       const event = await this.getEventById(eventId);
 
       if (!event) {
         throw new DomainError("NOT_FOUND", "Event not found");
+      }
+
+      if (organizerId && event.organizerId !== organizerId) {
+        throw new DomainError("FORBIDDEN", "You do not own this event");
       }
 
       const { name, priceCents, capacity } = input;
@@ -170,11 +255,15 @@ export function createSqliteRepository(database = createDatabase()) {
       return mapTier(row);
     },
 
-    async publishEvent(eventId) {
+    async publishEvent(eventId, organizerId = null) {
       const event = await this.getEventById(eventId);
 
       if (!event) {
         throw new DomainError("NOT_FOUND", "Event not found");
+      }
+
+      if (organizerId && event.organizerId !== organizerId) {
+        throw new DomainError("FORBIDDEN", "You do not own this event");
       }
 
       if (event.tierIds.length === 0) {
@@ -193,11 +282,15 @@ export function createSqliteRepository(database = createDatabase()) {
       return event;
     },
 
-    async unpublishEvent(eventId) {
+    async unpublishEvent(eventId, organizerId = null) {
       const event = await this.getEventById(eventId);
 
       if (!event) {
         throw new DomainError("NOT_FOUND", "Event not found");
+      }
+
+      if (organizerId && event.organizerId !== organizerId) {
+        throw new DomainError("FORBIDDEN", "You do not own this event");
       }
 
       db.prepare("UPDATE events SET status = 'draft' WHERE id = ?").run(
@@ -215,6 +308,39 @@ export function createSqliteRepository(database = createDatabase()) {
         : "SELECT * FROM events";
 
       const events = db.prepare(query).all();
+
+      return events.map((row) => {
+        const tiers = db
+          .prepare("SELECT * FROM ticket_tiers WHERE event_id = ?")
+          .all(row.id)
+          .map(mapTier);
+
+        return {
+          id: row.id,
+          title: row.title,
+          city: row.city,
+          venue: row.venue,
+          startsAt: row.starts_at,
+          status: row.status,
+          tiers: tiers.map((tier) => ({
+            id: tier.id,
+            name: tier.name,
+            priceCents: tier.priceCents,
+            capacity: tier.capacity,
+            sold: tier.sold,
+          })),
+          availableSeats: tiers.reduce(
+            (total, tier) => total + tier.capacity - tier.sold,
+            0,
+          ),
+        };
+      });
+    },
+
+    async listEventsByOrganizer(organizerId) {
+      const events = db
+        .prepare("SELECT * FROM events WHERE organizer_id = ?")
+        .all(organizerId);
 
       return events.map((row) => {
         const tiers = db
@@ -278,38 +404,40 @@ export function createSqliteRepository(database = createDatabase()) {
         status: "pending",
       };
 
-      const result = db
-        .prepare(
-          `
-   UPDATE ticket_tiers
-SET sold = sold + ?
-WHERE id = ?
-AND sold + ? <= capacity
-          `,
-        )
-        .run(quantity, tierId, quantity);
+     return withTransaction(db, () => {
+  const result = db
+    .prepare(
+      `
+      UPDATE ticket_tiers
+      SET sold = sold + ?
+      WHERE id = ?
+      AND sold + ? <= capacity
+      `,
+    )
+    .run(quantity, tierId, quantity);
 
-      if (result.changes === 0) {
-        throw new DomainError("SOLD_OUT", "Not enough tickets available");
-      }
+  if (result.changes === 0) {
+    throw new DomainError("SOLD_OUT", "Not enough tickets available");
+  }
 
-      db.prepare(
-        `
-        INSERT INTO bookings
-          (id, reference, tier_id, customer, quantity, total_cents, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        `,
-      ).run(
-        booking.id,
-        booking.reference,
-        booking.tierId,
-        booking.customer,
-        booking.quantity,
-        booking.totalCents,
-        booking.status,
-      );
+  db.prepare(
+    `
+    INSERT INTO bookings
+      (id, reference, tier_id, customer, quantity, total_cents, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    `,
+  ).run(
+    booking.id,
+    booking.reference,
+    booking.tierId,
+    booking.customer,
+    booking.quantity,
+    booking.totalCents,
+    booking.status,
+  );
 
-      return booking;
+  return booking;
+});
     },
 
     async getBookingById(bookingId) {
@@ -328,37 +456,58 @@ AND sold + ? <= capacity
       return mapBooking(row);
     },
 
-    async cancelBooking(bookingId) {
-      const booking = await this.getBookingById(bookingId);
+    async listBookingsByCustomer(userId) {
+      const rows = db
+        .prepare("SELECT * FROM bookings WHERE customer = ?")
+        .all(userId);
 
-      if (!booking) {
-        throw new DomainError("NOT_FOUND", "Booking not found");
-      }
-
-      if (booking.status === "cancelled") {
-        throw new DomainError(
-          "ALREADY_CANCELLED",
-          "Booking has already been cancelled",
-        );
-      }
-
-      assertTransition(booking.status, "cancelled");
-
-      db.prepare("UPDATE ticket_tiers SET sold = sold - ? WHERE id = ?").run(
-        booking.quantity,
-        booking.tierId,
-      );
-
-      db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(
-        bookingId,
-      );
-
-      return {
-        ...booking,
-        status: "cancelled",
-      };
+      return rows.map(mapBooking);
     },
 
+    async cancelBooking(bookingId) {
+  return withTransaction(db, () => {
+    const booking = mapBooking(
+      db.prepare("SELECT * FROM bookings WHERE id = ?").get(bookingId),
+    );
+
+    if (!booking) {
+      throw new DomainError("NOT_FOUND", "Booking not found");
+    }
+
+    if (booking.status === "cancelled") {
+      throw new DomainError(
+        "ALREADY_CANCELLED",
+        "Booking has already been cancelled",
+      );
+    }
+
+    assertTransition(booking.status, "cancelled");
+
+    const result = db.prepare(`
+      UPDATE bookings
+      SET status = 'cancelled'
+      WHERE id = ? AND status = ?
+    `).run(bookingId, booking.status);
+
+    if (result.changes === 0) {
+      throw new DomainError(
+        "ALREADY_CANCELLED",
+        "Booking has already been cancelled",
+      );
+    }
+
+    db.prepare(`
+      UPDATE ticket_tiers
+      SET sold = sold - ?
+      WHERE id = ?
+    `).run(booking.quantity, booking.tierId);
+
+    return {
+      ...booking,
+      status: "cancelled",
+    };
+  });
+},
     async updateBooking(booking) {
       const existingBooking = await this.getBookingById(booking.id);
 

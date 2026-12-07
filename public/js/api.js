@@ -1,32 +1,55 @@
-import { events, bookings } from "./mockData.js";
-
-const delay = (ms = 200) => new Promise((resolve) => setTimeout(resolve, ms));
+﻿import { getToken } from "./session.js";
 
 const validSortOptions = ["date", "price", "availability"];
 
-function compareEventsByTitleAndId(a, b) {
-  const titleComparison = a.title.localeCompare(b.title);
+async function request(path, options = {}, authenticated = false) {
+  const headers = {
+    "Content-Type": "application/json",
+    ...options.headers,
+  };
 
-  if (titleComparison !== 0) {
-    return titleComparison;
+  if (authenticated) {
+    const token = getToken();
+
+    if (!token) {
+      throw new Error("Please log in to continue.");
+    }
+
+    headers.Authorization = `Bearer ${token}`;
   }
 
-  return a.id.localeCompare(b.id);
+  const response = await fetch(path, {
+    ...options,
+    headers,
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const error = new Error(
+      result.error?.message ||
+        result.message ||
+        "Something went wrong. Please try again.",
+    );
+
+    error.status = response.status;
+    error.code = result.error?.code;
+
+    throw error;
+  }
+
+  return result.data;
 }
 
 function validateDate(value, fieldName) {
   if (!value) return;
 
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
+  if (Number.isNaN(new Date(value).getTime())) {
     throw new Error(`${fieldName} must be a valid date.`);
   }
 }
 
 export async function listEvents(filters = {}) {
-  await delay();
-
   if (filters.sortBy && !validSortOptions.includes(filters.sortBy)) {
     throw new Error("Invalid sort option.");
   }
@@ -43,209 +66,141 @@ export async function listEvents(filters = {}) {
     throw new Error("Maximum price must be a non-negative whole number.");
   }
 
-  let result = events.filter((event) => event.status === "published");
+  const params = new URLSearchParams();
 
-  if (filters.search) {
-    const search = filters.search.toLowerCase();
-
-    result = result.filter(
-      (event) =>
-        event.title.toLowerCase().includes(search) ||
-        event.venue.toLowerCase().includes(search),
-    );
-  }
-
-  if (filters.city) {
-    result = result.filter(
-      (event) => event.city.toLowerCase() === filters.city.toLowerCase(),
-    );
-  }
+  if (filters.search) params.set("q", filters.search);
+  if (filters.city) params.set("city", filters.city);
+  if (filters.fromDate) params.set("from", filters.fromDate);
+  if (filters.toDate) params.set("to", filters.toDate);
 
   if (filters.maxPrice !== undefined && filters.maxPrice !== "") {
-    result = result.filter((event) =>
-      event.tiers.some((tier) => tier.priceCents <= Number(filters.maxPrice)),
-    );
-  }
-
-  if (filters.fromDate) {
-    result = result.filter(
-      (event) => new Date(event.startsAt) >= new Date(filters.fromDate),
-    );
-  }
-
-  if (filters.toDate) {
-    const endDate = new Date(`${filters.toDate}T23:59:59.999`);
-
-    result = result.filter((event) => new Date(event.startsAt) <= endDate);
+    params.set("maxPriceCents", String(filters.maxPrice));
   }
 
   if (filters.onlyAvailable) {
-    result = result.filter((event) =>
-      event.tiers.some((tier) => tier.sold < tier.capacity),
-    );
+    params.set("onlyAvailable", "true");
   }
 
-  // Always sort a copy, not the original events array.
-  result = [...result];
-
-  if (filters.sortBy === "date") {
-    result.sort(
-      (a, b) =>
-        new Date(a.startsAt) - new Date(b.startsAt) ||
-        compareEventsByTitleAndId(a, b),
-    );
+  if (filters.sortBy) {
+    params.set("sortBy", filters.sortBy);
   }
 
-  if (filters.sortBy === "price") {
-    result.sort(
-      (a, b) =>
-        Math.min(...a.tiers.map((tier) => tier.priceCents)) -
-          Math.min(...b.tiers.map((tier) => tier.priceCents)) ||
-        compareEventsByTitleAndId(a, b),
-    );
-  }
+  const query = params.toString();
+  const data = await request(`/api/events${query ? `?${query}` : ""}`);
 
-  if (filters.sortBy === "availability") {
-    result.sort(
-      (a, b) =>
-        getAvailableSeats(b) - getAvailableSeats(a) ||
-        compareEventsByTitleAndId(a, b),
-    );
-  }
-
-  return { events: result };
+  return { events: data };
 }
 
 export async function getEvent(eventId) {
-  await delay();
-
-  const event = events.find((item) => item.id === eventId);
-
-  if (!event) {
-    return null;
-  }
-
-  for (const tier of event.tiers) {
-    tier.seatsLeft = tier.capacity - tier.sold;
-  }
-
-  return event;
+  return request(`/api/events/${encodeURIComponent(eventId)}`);
 }
 
-export async function createBooking(eventId, tierId, quantity, customerName) {
-  await delay();
-
-  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10) {
-    throw new Error("Quantity must be between 1 and 10.");
-  }
-
-  if (!customerName?.trim()) {
-    throw new Error("Customer name is required.");
-  }
-
-  const event = events.find((item) => item.id === eventId);
-
-  if (!event || event.status !== "published") {
-    throw new Error("Event not found.");
-  }
-
-  const tier = event.tiers.find((item) => item.id === tierId);
-
-  if (!tier) {
-    throw new Error("Ticket tier not found.");
-  }
-
-  const available = tier.capacity - tier.sold;
-
-  if (quantity > available) {
-    throw new Error("Not enough tickets available.");
-  }
-
-  tier.sold += quantity;
-
-  const booking = {
-    id: crypto.randomUUID(),
-    reference: `BK-${Date.now()}`,
-    eventId,
-    tierId,
-    quantity,
-    amountCents: tier.priceCents * quantity,
-    customerName: customerName.trim(),
-    status: "pending",
-    createdAt: new Date().toISOString(),
-    expiresAt: Date.now() + 10 * 60 * 1000,
-  };
-
-  bookings.push(booking);
-
-  return { ...booking };
+export async function createBooking(eventId, tierId, quantity) {
+  return request(
+    "/api/bookings",
+    {
+      method: "POST",
+      body: JSON.stringify({ tierId, quantity }),
+    },
+    true,
+  );
 }
 
-export async function getBookingById(bookingId) {
-  await delay();
-
-  return bookings.find((booking) => booking.id === bookingId) || null;
+export async function listMyBookings() {
+  return request("/api/bookings/mine", {}, true);
 }
 
-export async function pay(bookingId, paymentToken = "tok_success") {
-  await delay();
+export async function getBookingById(reference) {
+  const bookings = await listMyBookings();
 
-  const booking = bookings.find((item) => item.id === bookingId);
-
-  if (!booking) {
-    throw new Error("Booking not found.");
-  }
-
-  if (booking.status !== "pending") {
-    throw new Error("This booking cannot be paid for.");
-  }
-
-  if (Date.now() > booking.expiresAt) {
-    throw new Error("Your booking has expired.");
-  }
-
-  if (paymentToken === "tok_declined") {
-    throw new Error("Payment was declined. Please try again.");
-  }
-
-  if (paymentToken !== "tok_success") {
-    throw new Error("Invalid payment token.");
-  }
-
-  booking.status = "paid";
-  booking.paidAt = new Date().toISOString();
-
-  return { ...booking };
+  return (
+    bookings.find(
+      (booking) => booking.reference === reference || booking.id === reference,
+    ) || null
+  );
 }
 
-export async function cancelBooking(bookingId) {
-  await delay();
+export async function pay(reference) {
+  const result = await request(
+    `/api/bookings/${encodeURIComponent(reference)}/pay`,
+    { method: "POST" },
+    true,
+  );
 
-  const booking = bookings.find((item) => item.id === bookingId);
+  return result.booking;
+}
 
-  if (!booking) {
-    throw new Error("Booking not found.");
-  }
-
-  if (booking.status !== "pending") {
-    throw new Error("Only pending bookings can be cancelled.");
-  }
-
-  const event = events.find((item) => item.id === booking.eventId);
-  const tier = event?.tiers.find((item) => item.id === booking.tierId);
-
-  if (tier) {
-    tier.sold -= booking.quantity;
-  }
-
-  booking.status = "cancelled";
-
-  return { ...booking };
+export async function cancelBooking(reference) {
+  return request(
+    `/api/bookings/${encodeURIComponent(reference)}/cancel`,
+    { method: "POST" },
+    true,
+  );
 }
 
 export function getAvailableSeats(event) {
   return event.tiers.reduce(
     (total, tier) => total + tier.capacity - tier.sold,
     0,
+  );
+}
+
+export async function signup(name, email, password, role = "attendee") {
+  return request("/api/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({ name, email, password, role }),
+  });
+}
+
+export async function login(email, password) {
+  return request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function getCurrentUser() {
+  return request("/api/auth/me", {}, true);
+}
+
+export async function listOrganizerEvents() {
+  return request("/api/organizer/events", {}, true);
+}
+
+export async function createEvent(input) {
+  return request(
+    "/api/events",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+    true,
+  );
+}
+
+export async function addTicketTier(eventId, input) {
+  return request(
+    `/api/events/${encodeURIComponent(eventId)}/tiers`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+    true,
+  );
+}
+
+export async function publishEvent(eventId) {
+  return request(
+    `/api/events/${encodeURIComponent(eventId)}/publish`,
+    { method: "POST" },
+    true,
+  );
+}
+
+export async function unpublishEvent(eventId) {
+  return request(
+    `/api/events/${encodeURIComponent(eventId)}/unpublish`,
+    { method: "POST" },
+    true,
   );
 }

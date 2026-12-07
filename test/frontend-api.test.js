@@ -9,107 +9,91 @@ import {
   pay,
   cancelBooking,
   getAvailableSeats,
+  signup,
+  login,
+  getCurrentUser,
 } from "../public/js/api.js";
 
-import { events, bookings } from "../public/js/mockData.js";
+let fetchCalls;
+let responseData;
+let responseOk;
+let responseError;
 
-const originalEvents = structuredClone(events);
+function mockResponse(data, options = {}) {
+  responseData = data;
+  responseOk = options.ok ?? true;
+  responseError = options.error ?? null;
+}
 
 beforeEach(() => {
-  events.splice(0, events.length, ...structuredClone(originalEvents));
-  bookings.length = 0;
+  fetchCalls = [];
+  responseData = [];
+  responseOk = true;
+  responseError = null;
+
+  globalThis.localStorage = {
+    values: new Map([
+      ["event_ticketing_token", "test-token"],
+      ["event_ticketing_user", JSON.stringify({ id: "user-1" })],
+    ]),
+    getItem(key) {
+      return this.values.get(key) ?? null;
+    },
+    setItem(key, value) {
+      this.values.set(key, String(value));
+    },
+    removeItem(key) {
+      this.values.delete(key);
+    },
+  };
+
+  globalThis.fetch = async (url, options = {}) => {
+    fetchCalls.push({ url, options });
+
+    return {
+      ok: responseOk,
+      status: responseOk ? 200 : 400,
+      async json() {
+        if (responseError) {
+          return { error: { message: responseError } };
+        }
+
+        return { data: responseData };
+      },
+    };
+  };
 });
 
 describe("Frontend event API", () => {
-  it("searches event titles without case sensitivity", async () => {
-    const { events: result } = await listEvents({ search: "LAGOS TECH" });
+  it("requests the events list", async () => {
+    mockResponse([{ id: "event-001" }]);
 
-    assert.equal(result.length, 1);
-    assert.equal(result[0].id, "event-001");
+    const result = await listEvents();
+
+    assert.equal(result.events.length, 1);
+    assert.equal(fetchCalls[0].url, "/api/events");
   });
 
-  it("searches event venues", async () => {
-    const { events: result } = await listEvents({ search: "Landmark" });
-
-    assert.equal(result.length, 1);
-    assert.equal(result[0].id, "event-001");
-  });
-
-  it("filters events by city without case sensitivity", async () => {
-    const { events: result } = await listEvents({ city: "ABUJA" });
-
-    assert.equal(result.length, 1);
-    assert.equal(result[0].city, "Abuja");
-  });
-
-  it("filters events by maximum ticket price", async () => {
-    const { events: result } = await listEvents({ maxPrice: 150000 });
-
-    assert.deepEqual(
-      result.map((event) => event.id),
-      ["event-002", "event-003"],
-    );
-  });
-
-  it("filters events by date range", async () => {
-    const { events: result } = await listEvents({
+  it("sends event search and filter parameters", async () => {
+    await listEvents({
+      search: "Lagos Tech",
+      city: "Lagos",
       fromDate: "2027-07-01",
       toDate: "2027-07-31",
+      maxPrice: 150000,
+      onlyAvailable: true,
+      sortBy: "price",
     });
 
-    assert.deepEqual(
-      result.map((event) => event.id),
-      ["event-002"],
-    );
-  });
+    const url = new URL(fetchCalls[0].url, "http://localhost");
 
-  it("excludes sold-out events when onlyAvailable is true", async () => {
-    const { events: result } = await listEvents({ onlyAvailable: true });
-
-    assert.ok(
-      result.every((event) =>
-        event.tiers.some((tier) => tier.sold < tier.capacity),
-      ),
-    );
-    assert.ok(!result.some((event) => event.id === "event-003"));
-  });
-
-  it("sorts events by date", async () => {
-    const { events: result } = await listEvents({ sortBy: "date" });
-
-    assert.deepEqual(
-      result.map((event) => event.id),
-      ["event-001", "event-002", "event-003"],
-    );
-  });
-
-  it("sorts events by cheapest ticket price", async () => {
-    const { events: result } = await listEvents({ sortBy: "price" });
-
-    assert.deepEqual(
-      result.map((event) => event.id),
-      ["event-003", "event-002", "event-001"],
-    );
-  });
-
-  it("sorts events by available seats", async () => {
-    const { events: result } = await listEvents({ sortBy: "availability" });
-
-    assert.deepEqual(
-      result.map((event) => event.id),
-      ["event-001", "event-002", "event-003"],
-    );
-  });
-
-  it("does not mutate the original events array when sorting", async () => {
-    const originalOrder = events.map((event) => event.id);
-
-    await listEvents({ sortBy: "price" });
-
-    assert.deepEqual(
-      events.map((event) => event.id),
-      originalOrder,
-    );
+    assert.equal(url.searchParams.get("q"), "Lagos Tech");
+    assert.equal(url.searchParams.get("city"), "Lagos");
+    assert.equal(url.searchParams.get("from"), "2027-07-01");
+    assert.equal(url.searchParams.get("to"), "2027-07-31");
+    assert.equal(url.searchParams.get("maxPriceCents"), "150000");
+    assert.equal(url.searchParams.get("onlyAvailable"), "true");
+    assert.equal(url.searchParams.get("sortBy"), "price");
   });
 
   it("rejects an invalid sort option", async () => {
@@ -117,10 +101,17 @@ describe("Frontend event API", () => {
       listEvents({ sortBy: "random" }),
       /Invalid sort option/,
     );
+
+    assert.equal(fetchCalls.length, 0);
   });
 
   it("rejects an invalid date", async () => {
-    await assert.rejects(listEvents({ fromDate: "not-a-date" }), /valid date/);
+    await assert.rejects(
+      listEvents({ fromDate: "not-a-date" }),
+      /valid date/,
+    );
+
+    assert.equal(fetchCalls.length, 0);
   });
 
   it("rejects a negative maximum price", async () => {
@@ -128,6 +119,8 @@ describe("Frontend event API", () => {
       listEvents({ maxPrice: -100 }),
       /non-negative whole number/,
     );
+
+    assert.equal(fetchCalls.length, 0);
   });
 
   it("rejects a fractional maximum price", async () => {
@@ -135,84 +128,161 @@ describe("Frontend event API", () => {
       listEvents({ maxPrice: 100.5 }),
       /non-negative whole number/,
     );
+
+    assert.equal(fetchCalls.length, 0);
   });
 
-  it("returns null for an event that does not exist", async () => {
-    assert.equal(await getEvent("missing-event"), null);
+  it("requests an individual event", async () => {
+    mockResponse({ id: "event-001" });
+
+    const result = await getEvent("event-001");
+
+    assert.equal(result.id, "event-001");
+    assert.equal(fetchCalls[0].url, "/api/events/event-001");
+  });
+});
+
+describe("Frontend authentication API", () => {
+  it("sends signup details to the API", async () => {
+    mockResponse({ token: "new-token", user: { id: "user-1" } });
+
+    await signup("Mayowa", "mayowa@example.com", "password123", "attendee");
+
+    assert.equal(fetchCalls[0].url, "/api/auth/signup");
+    assert.equal(fetchCalls[0].options.method, "POST");
+
+    assert.deepEqual(
+      JSON.parse(fetchCalls[0].options.body),
+      {
+        name: "Mayowa",
+        email: "mayowa@example.com",
+        password: "password123",
+        role: "attendee",
+      },
+    );
+  });
+
+  it("sends login credentials to the API", async () => {
+    mockResponse({ token: "new-token", user: { id: "user-1" } });
+
+    await login("mayowa@example.com", "password123");
+
+    assert.equal(fetchCalls[0].url, "/api/auth/login");
+
+    assert.deepEqual(
+      JSON.parse(fetchCalls[0].options.body),
+      {
+        email: "mayowa@example.com",
+        password: "password123",
+      },
+    );
+  });
+
+  it("requests the current user with a bearer token", async () => {
+    mockResponse({ id: "user-1", role: "attendee" });
+
+    const user = await getCurrentUser();
+
+    assert.equal(user.id, "user-1");
+    assert.equal(
+      fetchCalls[0].options.headers.Authorization,
+      "Bearer test-token",
+    );
+  });
+
+  it("rejects authenticated requests without a token", async () => {
+    localStorage.removeItem("event_ticketing_token");
+
+    await assert.rejects(
+      getCurrentUser(),
+      /Please log in to continue/,
+    );
+
+    assert.equal(fetchCalls.length, 0);
   });
 });
 
 describe("Frontend booking API", () => {
-  it("creates a pending booking and reserves tickets", async () => {
-    const booking = await createBooking("event-001", "tier-001", 2, "Mayowa");
+  it("creates a booking using the authenticated API", async () => {
+    mockResponse({ id: "booking-1", status: "pending" });
+
+    const booking = await createBooking("event-001", "tier-001", 2);
 
     assert.equal(booking.status, "pending");
-    assert.equal(booking.quantity, 2);
-    assert.equal(booking.customerName, "Mayowa");
-    assert.equal(events[0].tiers[0].sold, 37);
-  });
+    assert.equal(fetchCalls[0].url, "/api/bookings");
+    assert.equal(fetchCalls[0].options.method, "POST");
+    assert.equal(
+      fetchCalls[0].options.headers.Authorization,
+      "Bearer test-token",
+    );
 
-  it("rejects a quantity outside 1 to 10", async () => {
-    await assert.rejects(
-      createBooking("event-001", "tier-001", 11, "Mayowa"),
-      /Quantity must be between 1 and 10/,
+    assert.deepEqual(
+      JSON.parse(fetchCalls[0].options.body),
+      { tierId: "tier-001", quantity: 2 },
     );
   });
 
-  it("rejects booking more tickets than are available", async () => {
-    await assert.rejects(
-      createBooking("event-001", "tier-002", 6, "Mayowa"),
-      /Not enough tickets available/,
+  it("gets the current user's bookings", async () => {
+    mockResponse([
+      { id: "booking-1", reference: "REF-001" },
+      { id: "booking-2", reference: "REF-002" },
+    ]);
+
+    const booking = await getBookingById("REF-002");
+
+    assert.equal(booking.id, "booking-2");
+    assert.equal(fetchCalls[0].url, "/api/bookings/mine");
+  });
+
+  it("returns null when a booking is not in the user's list", async () => {
+    mockResponse([]);
+
+    assert.equal(await getBookingById("missing"), null);
+  });
+
+  it("pays for a booking using its reference", async () => {
+    mockResponse({ booking: { reference: "REF-001", status: "paid" } });
+
+    const booking = await pay("REF-001");
+
+    assert.equal(booking.status, "paid");
+    assert.equal(
+      fetchCalls[0].url,
+      "/api/bookings/REF-001/pay",
     );
+    assert.equal(fetchCalls[0].options.method, "POST");
   });
 
-  it("rejects an empty customer name", async () => {
-    await assert.rejects(
-      createBooking("event-001", "tier-001", 1, " "),
-      /Customer name is required/,
+  it("cancels a booking using its reference", async () => {
+    mockResponse({ reference: "REF-001", status: "cancelled" });
+
+    const booking = await cancelBooking("REF-001");
+
+    assert.equal(booking.status, "cancelled");
+    assert.equal(
+      fetchCalls[0].url,
+      "/api/bookings/REF-001/cancel",
     );
+    assert.equal(fetchCalls[0].options.method, "POST");
   });
 
-  it("successfully pays a pending booking", async () => {
-    const booking = await createBooking("event-001", "tier-001", 1, "Mayowa");
+  it("displays API errors to the caller", async () => {
+    mockResponse(null, {
+      ok: false,
+      error: "Payment was declined",
+    });
 
-    const paidBooking = await pay(booking.id);
-
-    assert.equal(paidBooking.status, "paid");
-    assert.ok(paidBooking.paidAt);
-  });
-
-  it("keeps a booking pending when payment is declined", async () => {
-    const booking = await createBooking("event-001", "tier-001", 1, "Mayowa");
-
-    await assert.rejects(
-      pay(booking.id, "tok_declined"),
-      /Payment was declined/,
-    );
-
-    const unchangedBooking = await getBookingById(booking.id);
-
-    assert.equal(unchangedBooking.status, "pending");
-  });
-
-  it("rejects payment for an already paid booking", async () => {
-    const booking = await createBooking("event-001", "tier-001", 1, "Mayowa");
-
-    await pay(booking.id);
-
-    await assert.rejects(pay(booking.id), /cannot be paid/);
-  });
-
-  it("cancels a pending booking and releases its tickets", async () => {
-    const booking = await createBooking("event-001", "tier-001", 2, "Mayowa");
-
-    const cancelledBooking = await cancelBooking(booking.id);
-
-    assert.equal(cancelledBooking.status, "cancelled");
-    assert.equal(events[0].tiers[0].sold, 35);
+    await assert.rejects(pay("REF-001"), /Payment was declined/);
   });
 
   it("calculates available seats", () => {
-    assert.equal(getAvailableSeats(events[0]), 70);
+    const event = {
+      tiers: [
+        { capacity: 50, sold: 20 },
+        { capacity: 30, sold: 10 },
+      ],
+    };
+
+    assert.equal(getAvailableSeats(event), 50);
   });
 });

@@ -81,7 +81,8 @@ function createEventCard(event) {
 }
 
 async function loadEvents(filters = {}) {
-  eventsList.replaceChildren();
+  eventsList.replaceChildren(el("p", { text: "Loading events..." }));
+  resultsCount.textContent = "Loading...";
   emptyMessage.hidden = true;
   errorMessage.hidden = true;
 

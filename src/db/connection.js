@@ -1,18 +1,54 @@
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const schemaPath = fileURLToPath(new URL("./schema.sql", import.meta.url));
 
+function addColumnIfMissing(database, table, column, definition) {
+  const columns = database.prepare(`PRAGMA table_info(${table})`).all();
+
+  const exists = columns.some((item) => item.name === column);
+
+  if (!exists) {
+    database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+function migrateDatabase(database) {
+  addColumnIfMissing(database, "users", "password_hash", "TEXT");
+  addColumnIfMissing(
+    database,
+    "users",
+    "role",
+    "TEXT NOT NULL DEFAULT 'attendee'",
+  );
+  addColumnIfMissing(database, "events", "organizer_id", "TEXT");
+}
+
 export function createDatabase(
   path = process.env.DATABASE_PATH || "data/ticketing.db",
 ) {
+  if (path !== ":memory:") {
+    mkdirSync(dirname(path), { recursive: true });
+  }
   const database = new DatabaseSync(path);
 
   database.exec("PRAGMA foreign_keys = ON");
 
   const schema = readFileSync(schemaPath, "utf8");
   database.exec(schema);
+  if (path !== ":memory:") {
+    database.exec("PRAGMA journal_mode = WAL");
+    database.exec("PRAGMA busy_timeout = 5000");
+  }
+
+  migrateDatabase(database);
+
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_events_organizer_id
+    ON events(organizer_id)
+  `);
 
   return database;
 }

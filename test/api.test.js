@@ -11,6 +11,8 @@ import { createEventService } from "../src/services/eventService.js";
 import { createBookingService } from "../src/services/bookingService.js";
 import { createMockPaymentGateway } from "../src/lib/mockPaymentGateway.js";
 import { createAuthService } from "../src/services/authService.js";
+import { createSeatService } from "../src/services/seatService.js";
+import { createWaitlistService } from "../src/services/waitlistService.js";
 process.env.JWT_SECRET = "test-only-secret-key-for-build-seven-tests";
 
 async function withServer(options, run) {
@@ -24,6 +26,8 @@ async function withServer(options, run) {
   const eventService = createEventService(repository);
   const bookingService = createBookingService(repository, paymentGateway);
   const authService = createAuthService(repository);
+  const seatService = createSeatService(repository);
+  const waitlistService = createWaitlistService(repository, seatService);
 
   const app = createApp({
     configureRouter(router) {
@@ -31,6 +35,8 @@ async function withServer(options, run) {
         eventService,
         bookingService,
         authService,
+        seatService,
+        waitlistService,
       });
     },
   });

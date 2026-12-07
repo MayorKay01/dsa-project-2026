@@ -153,7 +153,13 @@ export function listEventSummaries(store, { publishedOnly = true } = {}) {
   return summaries;
 }
 
-export function bookTickets(store, tierId, quantity, customer) {
+export function bookTickets(
+  store,
+  tierId,
+  quantity,
+  customer,
+  { createdAt = Date.now(), bookingHoldMs = 15 * 60 * 1000 } = {},
+) {
   const tier = store.tiers.get(tierId);
 
   if (!tier) {
@@ -193,6 +199,8 @@ export function bookTickets(store, tierId, quantity, customer) {
     quantity,
     totalCents: tier.priceCents * quantity,
     status: "pending",
+    createdAt,
+    expiresAt: createdAt + bookingHoldMs,
   };
 
   tier.sold += quantity;
@@ -203,7 +211,59 @@ export function bookTickets(store, tierId, quantity, customer) {
   return booking;
 }
 
-export function cancelBooking(store, bookingId) {
+export function createBookingFromReservedSeats(
+  store,
+  tierId,
+  quantity,
+  customer,
+  { createdAt = Date.now(), bookingHoldMs = 15 * 60 * 1000 } = {},
+) {
+  const tier = store.tiers.get(tierId);
+
+  if (!tier) {
+    throw new DomainError("NOT_FOUND", "Ticket tier not found");
+  }
+
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10) {
+    throw new DomainError(
+      "VALIDATION",
+      "Quantity must be a whole number between 1 and 10",
+    );
+  }
+
+  const event = store.events.get(tier.eventId);
+
+  if (!event || event.status !== "published") {
+    throw new DomainError("INVALID_STATE", "Event is not published");
+  }
+
+  const booking = {
+    id: newId(),
+    reference: newReference(),
+    tierId,
+    customer,
+    quantity,
+    totalCents: tier.priceCents * quantity,
+    status: "pending",
+    createdAt,
+    expiresAt: createdAt + bookingHoldMs,
+  };
+
+  store.bookings.set(booking.id, booking);
+  store.bookingsByReference.set(booking.reference, booking.id);
+
+  return booking;
+}
+
+export function cancelBooking(
+  store,
+  bookingId,
+  {
+    refundCents = null,
+    cancellationReason = null,
+    cancelledAt = Date.now(),
+  } = {},
+) {
   const booking = store.bookings.get(bookingId);
 
   if (!booking) {
@@ -224,6 +284,13 @@ export function cancelBooking(store, bookingId) {
 
   tier.sold -= booking.quantity;
   booking.status = "cancelled";
+  booking.refundCents = refundCents;
+  booking.refundStatus =
+    Number.isSafeInteger(refundCents) && refundCents > 0
+      ? "pending"
+      : "not_required";
+  booking.cancelledAt = cancelledAt;
+  booking.cancellationReason = cancellationReason;
 
   return booking;
 }

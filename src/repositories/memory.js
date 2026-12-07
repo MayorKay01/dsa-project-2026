@@ -6,16 +6,22 @@ import {
   unpublishEvent,
   listEventSummaries,
   bookTickets,
+  createBookingFromReservedSeats,
   cancelBooking,
   findBookingByReference,
 } from "../domain/inventory.js";
 import { newId } from "../domain/ids.js";
 import { DomainError } from "../domain/errors.js";
+import { config } from "../config.js";
+import { createClock } from "../lib/clock.js";
 
-export function createMemoryRepository() {
+export function createMemoryRepository({
+  clock = createClock(),
+  bookingHoldMs = config.bookingHoldMs,
+} = {}) {
   const store = createStore();
   const users = new Map();
-
+  const waitlistEntries = new Map();
   return {
     async createUser({ name, email, passwordHash, role = "attendee" }) {
       const normalizedEmail = email.trim().toLowerCase();
@@ -117,7 +123,17 @@ export function createMemoryRepository() {
     },
 
     async bookTickets(tierId, quantity, customer) {
-      return bookTickets(store, tierId, quantity, customer);
+      return bookTickets(store, tierId, quantity, customer, {
+        createdAt: clock.now(),
+        bookingHoldMs,
+      });
+    },
+
+    async createBookingFromReservedSeats(tierId, quantity, customer) {
+      return createBookingFromReservedSeats(store, tierId, quantity, customer, {
+        createdAt: clock.now(),
+        bookingHoldMs,
+      });
     },
 
     async getBookingById(bookingId) {
@@ -134,8 +150,145 @@ export function createMemoryRepository() {
       );
     },
 
-    async cancelBooking(bookingId) {
-      return cancelBooking(store, bookingId);
+    async listExpiredPendingBookings(now) {
+      return [...store.bookings.values()].filter(
+        (booking) =>
+          booking.status === "pending" &&
+          Number.isFinite(booking.expiresAt) &&
+          booking.expiresAt <= now,
+      );
+    },
+
+    async cancelBooking(bookingId, options = {}) {
+      return cancelBooking(store, bookingId, options);
+    },
+
+    async updateRefundStatus(bookingId, { status, reference = null }) {
+      const booking = store.bookings.get(bookingId);
+
+      if (!booking) {
+        throw new DomainError("NOT_FOUND", "Booking not found");
+      }
+
+      if (
+        !["succeeded", "failed"].includes(status) ||
+        booking.status !== "cancelled" ||
+        booking.refundStatus !== "pending"
+      ) {
+        throw new DomainError(
+          "INVALID_STATE",
+          "Refund is not pending or has already been processed",
+        );
+      }
+
+      booking.refundStatus = status;
+      booking.refundReference = reference;
+
+      return booking;
+    },
+
+    async reserveSeats(tierId, quantity) {
+      if (!Number.isSafeInteger(quantity) || quantity < 1) {
+        throw new DomainError("VALIDATION", "Invalid seat quantity");
+      }
+
+      const tier = store.tiers.get(tierId);
+
+      if (!tier) {
+        throw new DomainError("TIER_NOT_FOUND", "Ticket tier not found");
+      }
+
+      if (tier.sold + quantity > tier.capacity) {
+        throw new DomainError("SOLD_OUT", "Not enough seats available");
+      }
+
+      tier.sold += quantity;
+      return tier;
+    },
+
+    async releaseSeats(tierId, quantity) {
+      if (!Number.isSafeInteger(quantity) || quantity < 1) {
+        throw new DomainError("VALIDATION", "Invalid seat quantity");
+      }
+
+      const tier = store.tiers.get(tierId);
+
+      if (!tier || tier.sold < quantity) {
+        throw new DomainError(
+          "INVALID_STATE",
+          "Cannot release more seats than are reserved",
+        );
+      }
+
+      tier.sold -= quantity;
+      return tier;
+    },
+
+    async createWaitlistEntry(entry) {
+      const duplicate = [...waitlistEntries.values()].find(
+        (item) =>
+          item.tierId === entry.tierId &&
+          item.userId === entry.userId &&
+          ["waiting", "offered"].includes(item.status),
+      );
+
+      if (duplicate) {
+        throw new DomainError(
+          "ALREADY_ON_WAITLIST",
+          "You are already on this waitlist",
+        );
+      }
+
+      const savedEntry = {
+        id: newId(),
+        ...entry,
+        status: "waiting",
+        createdAt: entry.createdAt ?? Date.now(),
+        offerExpiresAt: null,
+      };
+
+      waitlistEntries.set(savedEntry.id, savedEntry);
+      return savedEntry;
+    },
+
+    async listWaitlistEntries(tierId, statuses = ["waiting", "offered"]) {
+      return [...waitlistEntries.values()]
+        .filter(
+          (entry) => entry.tierId === tierId && statuses.includes(entry.status),
+        )
+        .sort((a, b) => a.createdAt - b.createdAt);
+    },
+
+    async listAllWaitlistEntries(statuses = ["waiting", "offered"]) {
+      return [...waitlistEntries.values()]
+        .filter((entry) => statuses.includes(entry.status))
+        .sort((a, b) => a.createdAt - b.createdAt);
+    },
+
+    async listWaitlistEntriesByUser(userId, statuses = ["waiting", "offered"]) {
+      return [...waitlistEntries.values()]
+        .filter(
+          (entry) => entry.userId === userId && statuses.includes(entry.status),
+        )
+        .sort((a, b) => a.createdAt - b.createdAt);
+    },
+    async getWaitlistEntryById(id) {
+      return waitlistEntries.get(id) ?? null;
+    },
+
+    async updateWaitlistEntry(id, updates, { expectedStatus } = {}) {
+      const entry = waitlistEntries.get(id);
+
+      if (!entry) {
+        throw new DomainError("NOT_FOUND", "Waitlist entry not found");
+      }
+
+      if (expectedStatus && entry.status !== expectedStatus) {
+        return null;
+      }
+
+      Object.assign(entry, updates);
+      return entry;
     },
 
     async updateBooking(booking) {

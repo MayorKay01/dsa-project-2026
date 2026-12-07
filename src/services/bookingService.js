@@ -1,6 +1,12 @@
+import { calculateRefund } from "../domain/refundPolicy.js";
+import { createClock } from "../lib/clock.js";
 import { assertTransition } from "../domain/bookingStateMachine.js";
 
-export function createBookingService(repository, paymentGateway) {
+export function createBookingService(
+  repository,
+  paymentGateway,
+  { clock = createClock() } = {},
+) {
   if (!repository || !paymentGateway) {
     throw new Error("A repository and payment gateway are required");
   }
@@ -85,6 +91,21 @@ export function createBookingService(repository, paymentGateway) {
         throw error;
       }
 
+      if (
+        booking.status === "pending" &&
+        Number.isFinite(booking.expiresAt) &&
+        clock.now() >= booking.expiresAt
+      ) {
+        await repository.cancelBooking(booking.id, {
+          cancellationReason: "hold_expired",
+          cancelledAt: clock.now(),
+        });
+
+        const error = new Error("Booking hold has expired");
+        error.code = "BOOKING_EXPIRED";
+        throw error;
+      }
+
       assertTransition(booking.status, "paid");
 
       const payment = await paymentGateway.charge({
@@ -120,7 +141,54 @@ export function createBookingService(repository, paymentGateway) {
 
       assertTransition(booking.status, "cancelled");
 
-      return repository.cancelBooking(booking.id);
+      let refundCents = null;
+
+      if (booking.status === "paid") {
+        const tier = await repository.getTierById(booking.tierId);
+        const event = tier ? await repository.getEventById(tier.eventId) : null;
+
+        if (!event) {
+          const error = new Error("Event not found");
+          error.code = "NOT_FOUND";
+          throw error;
+        }
+
+        refundCents = calculateRefund({
+          amountCents: booking.totalCents,
+          startsAt: event.startsAt,
+          now: clock.now(),
+        });
+      }
+
+      const cancelledBooking = await repository.cancelBooking(booking.id, {
+        refundCents,
+        cancellationReason: "customer_request",
+        cancelledAt: clock.now(),
+      });
+
+      if (cancelledBooking.refundStatus !== "pending") {
+        return cancelledBooking;
+      }
+
+      try {
+        const refund = await paymentGateway.refund({
+          amountCents: refundCents,
+          bookingId: booking.id,
+        });
+
+        const updatedBooking = await repository.updateRefundStatus(booking.id, {
+          status: refund.success ? "succeeded" : "failed",
+          reference: refund.reference ?? null,
+        });
+
+        return updatedBooking;
+      } catch (error) {
+        await repository.updateRefundStatus(booking.id, {
+          status: "failed",
+        });
+
+        throw error;
+      }
     },
   };
 }

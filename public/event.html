@@ -25,6 +25,7 @@
         <p>Loading event details...</p>
       </section>
 
+      <
       <section id="booking-section" class="booking-section" hidden>
         <h2>Book your tickets</h2>
 
@@ -35,7 +36,7 @@
           </div>
 
           <div class="form-group">
-            <label for="quantity">Quantity (1â€“10)</label>
+            <label for="quantity">Quantity (1–10)</label>
             <input
               id="quantity"
               name="quantity"
@@ -54,12 +55,23 @@
           </button>
         </form>
 
+        <button
+          id="waitlist-button"
+          type="button"
+          class="button button-primary"
+          hidden
+        >
+          Join waitlist
+        </button>
+
+        <p id="waitlist-message" role="status" aria-live="polite"></p>
         <p id="booking-error" class="error-message" role="alert" hidden></p>
       </section>
 
       <section id="checkout-section" class="checkout-section" hidden>
         <h2>Checkout</h2>
         <div id="booking-summary"></div>
+        <p id="refund-preview" aria-live="polite"></p>
 
         <p class="notice">
           This is a mock payment demonstration. Do not enter real card details.
@@ -80,6 +92,11 @@
         </div>
 
         <p id="payment-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="waitlist-offers" hidden>
+        <h2>Your waitlist offers</h2>
+        <div id="waitlist-offers-list"></div>
       </section>
 
       <p id="event-error" class="error-message" role="alert" hidden></p>

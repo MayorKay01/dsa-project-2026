@@ -6,14 +6,32 @@ import { createSqliteRepository } from "./repositories/sqlite.js";
 import { createEventService } from "./services/eventService.js";
 import { createBookingService } from "./services/bookingService.js";
 import { createAuthService } from "./services/authService.js";
+import { createSeatService } from "./services/seatService.js";
+import { createWaitlistService } from "./services/waitlistService.js";
+import { createMaintenanceJob } from "./jobs/maintenance.js";
+import { createClock } from "./lib/clock.js";
 import { createMockPaymentGateway } from "./lib/mockPaymentGateway.js";
 
-const repository = createSqliteRepository();
+const clock = createClock();
+
+const repository = createSqliteRepository(undefined, { clock });
 const paymentGateway = createMockPaymentGateway();
 
 const eventService = createEventService(repository);
-const bookingService = createBookingService(repository, paymentGateway);
+const bookingService = createBookingService(repository, paymentGateway, {
+  clock,
+});
 const authService = createAuthService(repository);
+
+const seatService = createSeatService(repository);
+const waitlistService = createWaitlistService(repository, seatService, {
+  clock,
+  waitlistOfferMs: config.waitlistOfferMs,
+});
+
+const maintenanceJob = createMaintenanceJob(repository, waitlistService, {
+  clock,
+});
 
 const app = createApp({
   configureRouter(router) {
@@ -21,11 +39,20 @@ const app = createApp({
       eventService,
       bookingService,
       authService,
+      waitlistService,
     });
   },
 });
 
 const server = createServer(app);
+
+const maintenanceInterval = setInterval(() => {
+  maintenanceJob.run().catch((error) => {
+    console.error("Maintenance job failed:", error);
+  });
+}, 60_000);
+
+maintenanceInterval.unref();
 
 server.listen(config.port, () => {
   console.log(`Server running at http://localhost:${config.port}`);

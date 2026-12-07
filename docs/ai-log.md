@@ -1,4 +1,4 @@
-# AI Usage Log
+﻿# AI Usage Log
 
 ## Build 1 - Event Ticketing and Booking System
 
@@ -264,3 +264,62 @@ I learned how HTML, CSS and JavaScript work together to create a frontend. I als
 - Renamed the helper to `el` in `public/js/ui.js` and updated its imports and usages in `home.js` and `event.js`.
 - Re-ran the full test suite: 75 passed, 0 failed.
 - Verified `git diff --check` reported no errors.
+
+---
+
+## Build 7 - Authentication, Roles and Connected Frontend
+
+**AI assistance was used to:**
+
+- Implement password hashing and verification using Node.js `crypto.scrypt`.
+- Implement signed HS256 authentication tokens with expiration.
+- Create signup, login and current-user authentication endpoints.
+- Implement role-based authorization for attendees, organizers and staff.
+- Replace the `x-user-id` approach with bearer-token authentication.
+- Add ownership checks so attendees can only access their own bookings and organizers can only modify their own events.
+- Connect the frontend to the real API using `fetch`.
+- Implement session management, login and signup pages, the My Tickets page and the Organizer Dashboard.
+- Implement SQLite persistence and transactional booking and cancellation operations.
+- Create and improve automated tests for authentication, authorization, ownership, database persistence and frontend API behaviour.
+
+**What I reviewed and tested:**
+
+- Verified that passwords are stored as hashes rather than plaintext.
+- Tested password verification, unique salts and malformed password hashes.
+- Tested valid, invalid, modified and expired authentication tokens.
+- Verified signup, login and current-user authentication.
+- Tested invalid email addresses, short passwords, duplicate emails and unsupported roles.
+- Checked that attendees cannot create events or access organizer-only routes.
+- Checked that organizers cannot modify another organizer's events.
+- Verified that attendees can only access their own bookings.
+- Tested GET /api/bookings/:reference to confirm the booking owner receives their booking and another attendee receives 404 NOT_FOUND.
+- Tested that another attendee cannot pay for or cancel someone else's booking.
+- Verified that booking cancellation releases reserved seats only once, including simultaneous cancellation attempts.
+- Tested SQLite persistence after closing and reopening the database.
+- Tested the login, event, booking, payment, My Tickets and Organizer Dashboard workflows in the browser.
+- Ran the complete automated test suite.
+
+**Issues and changes:**
+
+During development, the SQLite database connection was improved to create missing parent directories and use Write-Ahead Logging (WAL) with a busy timeout for file-based databases.
+
+The SQLite repository tests initially had an incorrectly structured cancellation test section. The tests were separated into independent tests for normal cancellation and simultaneous cancellation.
+
+A booking ownership check for cancellation initially returned `FORBIDDEN`. The tutor's Build 7 requirement specified `NOT_FOUND` for attempts to access another attendee's booking. This was corrected, and an API test was added to verify that another attendee receives a 404 response and the original booking remains pending.
+
+**Testing results:**
+
+- Final automated tests: 109 passed, 0 failed.
+- Password hashing and verification: passed.
+- Token signing and verification: passed.
+- Authentication and authorization tests: passed.
+- Organizer ownership tests: passed.
+- Attendee booking privacy tests: passed.
+- SQLite persistence tests: passed.
+- Overselling and simultaneous cancellation tests: passed.
+- Frontend API tests: passed.
+- Browser workflows: verified.
+
+**What I learned:**
+
+I learned the difference between authentication and authorization, how passwords can be securely hashed, and how signed tokens are used to authenticate API requests. I also learned how role-based access control protects different parts of an application, how ownership checks protect users' data, and how a frontend communicates with a real backend API using `fetch`. I gained more experience working with SQLite transactions, persistent storage, automated testing and debugging a connected full-stack application.

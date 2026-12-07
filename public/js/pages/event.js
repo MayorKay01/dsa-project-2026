@@ -23,18 +23,15 @@ const bookingError = document.querySelector("#booking-error");
 
 const checkoutSection = document.querySelector("#checkout-section");
 const bookingSummary = document.querySelector("#booking-summary");
-const countdown = document.querySelector("#countdown");
 const paymentMessage = document.querySelector("#payment-message");
 
 const paySuccessButton = document.querySelector("#pay-success");
-const payDeclinedButton = document.querySelector("#pay-declined");
 const cancelButton = document.querySelector("#cancel-booking");
 
 const eventError = document.querySelector("#event-error");
 
 let currentEvent = null;
 let currentBooking = null;
-let countdownInterval = null;
 
 function showError(element, message) {
   element.textContent = message;
@@ -111,33 +108,8 @@ function displayEvent(event) {
   updateAvailability();
 }
 
-function startCountdown() {
-  clearInterval(countdownInterval);
-
-  function update() {
-    const remaining = Math.max(0, currentBooking.expiresAt - Date.now());
-
-    const minutes = Math.floor(remaining / 60000);
-    const seconds = Math.floor((remaining % 60000) / 1000);
-
-    countdown.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-
-    if (remaining === 0) {
-      clearInterval(countdownInterval);
-      paymentMessage.textContent =
-        "Your ticket hold has expired. You can no longer pay for this booking.";
-      paySuccessButton.disabled = true;
-      payDeclinedButton.disabled = true;
-      cancelButton.disabled = true;
-    }
-  }
-
-  update();
-  countdownInterval = setInterval(update, 1000);
-}
-
 async function refreshBookingSummary() {
-  const booking = await getBookingById(currentBooking.id);
+  const booking = await getBookingById(currentBooking.reference);
 
   if (!booking) {
     showError(paymentMessage, "Booking could not be found.");
@@ -163,19 +135,18 @@ async function refreshBookingSummary() {
     }),
     el("p", {
       className: "event-price",
-      text: `Total: ${formatPrice(tier.priceCents * booking.quantity)}`,
+      text: `Total: ${formatPrice(booking.totalCents)}`,
     }),
   );
 }
 
-function showCheckout(booking) {
+async function showCheckout(booking) {
   currentBooking = booking;
   bookingSection.hidden = true;
   checkoutSection.hidden = false;
   paymentMessage.textContent = "";
 
-  refreshBookingSummary();
-  startCountdown();
+  await refreshBookingSummary();
 }
 
 bookingForm.addEventListener("submit", async (event) => {
@@ -189,11 +160,10 @@ bookingForm.addEventListener("submit", async (event) => {
       eventId,
       ticketTier.value,
       Number(quantityInput.value),
-      document.querySelector("#customer-name").value,
     );
 
     displayEvent(currentEvent);
-    showCheckout(booking);
+    await showCheckout(booking);
   } catch (error) {
     showError(bookingError, error.message);
     updateAvailability();
@@ -207,45 +177,29 @@ paySuccessButton.addEventListener("click", async () => {
   paymentMessage.textContent = "";
 
   try {
-    await pay(currentBooking.id, "tok_success");
-    clearInterval(countdownInterval);
+    await pay(currentBooking.reference);
     await refreshBookingSummary();
 
     paymentMessage.textContent =
       "Payment successful! Your booking is confirmed.";
 
     paySuccessButton.disabled = true;
-    payDeclinedButton.disabled = true;
     cancelButton.disabled = true;
   } catch (error) {
     paymentMessage.textContent = error.message;
   }
 });
 
-payDeclinedButton.addEventListener("click", async () => {
-  paymentMessage.textContent = "";
-
-  try {
-    await pay(currentBooking.id, "tok_declined");
-  } catch (error) {
-    paymentMessage.textContent = error.message;
-  }
-
-  await refreshBookingSummary();
-});
-
 cancelButton.addEventListener("click", async () => {
   paymentMessage.textContent = "";
 
   try {
-    await cancelBooking(currentBooking.id);
-    clearInterval(countdownInterval);
+    await cancelBooking(currentBooking.reference);
     await refreshBookingSummary();
 
     paymentMessage.textContent = "Your booking has been cancelled.";
 
     paySuccessButton.disabled = true;
-    payDeclinedButton.disabled = true;
     cancelButton.disabled = true;
   } catch (error) {
     paymentMessage.textContent = error.message;

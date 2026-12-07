@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Organizer Dashboard | EventHub</title>
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="module" src="./js/pages/organizer.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="logo" href="./index.html">EventHub</a>
+      <nav>
+        <a href="./index.html">Browse Events</a>
+        <a href="./organizer.html">Dashboard</a>
+        <button id="logout-button" type="button">Log out</button>
+      </nav>
+    </header>
+
+    <main class="page-container">
+      <section class="page-heading">
+        <h1>Organizer Dashboard</h1>
+        <p>Create events, manage ticket tiers and publish your events.</p>
+      </section>
+
+      <p id="organizer-loading">Loading your events...</p>
+      <p id="organizer-error" role="alert" hidden></p>
+      <p id="organizer-success" role="status" hidden></p>
+
+      <section class="form-section">
+        <h2>Create an Event</h2>
+        <form id="event-form">
+          <label for="event-title">Event title</label>
+          <input id="event-title" name="title" required />
+
+          <label for="event-city">City</label>
+          <input id="event-city" name="city" required />
+
+          <label for="event-venue">Venue</label>
+          <input id="event-venue" name="venue" required />
+
+          <label for="event-date">Start date and time</label>
+          <input
+            id="event-date"
+            name="startsAt"
+            type="datetime-local"
+            required
+          />
+
+          <button id="create-event-button" type="submit">Create event</button>
+        </form>
+      </section>
+
+      <section>
+        <h2>My Events</h2>
+        <p id="organizer-empty" hidden>You haven't created any events yet.</p>
+        <div id="organizer-events" aria-live="polite"></div>
+      </section>
+    </main>
+  </body>
+</html>

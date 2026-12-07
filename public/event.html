@@ -14,11 +14,12 @@
       <a class="brand" href="./index.html">EventHub</a>
       <nav aria-label="Main navigation">
         <a href="./index.html">Browse Events</a>
+        <a href="./login.html">Log in / Sign up</a>
       </nav>
     </header>
 
     <main class="container">
-      <a class="back-link" href="./index.html">← Back to events</a>
+      <a class="back-link" href="./index.html">â† Back to events</a>
 
       <section id="event-details" class="event-details">
         <p>Loading event details...</p>
@@ -34,7 +35,7 @@
           </div>
 
           <div class="form-group">
-            <label for="quantity">Quantity (1–10)</label>
+            <label for="quantity">Quantity (1â€“10)</label>
             <input
               id="quantity"
               name="quantity"
@@ -42,17 +43,6 @@
               min="1"
               max="10"
               value="1"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="customer-name">Your name</label>
-            <input
-              id="customer-name"
-              name="customerName"
-              type="text"
-              autocomplete="name"
               required
             />
           </div>
@@ -71,26 +61,13 @@
         <h2>Checkout</h2>
         <div id="booking-summary"></div>
 
-        <p>
-          Your ticket hold expires in:
-          <strong id="countdown" aria-live="polite">10:00</strong>
-        </p>
-
         <p class="notice">
           This is a mock payment demonstration. Do not enter real card details.
         </p>
 
         <div class="payment-actions">
           <button id="pay-success" class="button button-primary" type="button">
-            Simulate successful payment
-          </button>
-
-          <button
-            id="pay-declined"
-            class="button button-secondary"
-            type="button"
-          >
-            Simulate declined payment
+            Pay now
           </button>
 
           <button
@@ -109,7 +86,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>EventHub — Discover. Book. Experience.</p>
+      <p>EventHub â€” Discover. Book. Experience.</p>
     </footer>
   </body>
 </html>

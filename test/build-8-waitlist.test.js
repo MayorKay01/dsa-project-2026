@@ -64,6 +64,27 @@ test("waitlist offers available seats in FIFO order", async () => {
   assert.equal(secondEntry.status, "waiting");
 });
 
+test("accepting an offer creates a booking without releasing its reserved seat", async () => {
+  const { tier, waitlistService, repository, seatService } = await setup();
+  const entry = await waitlistService.joinWaitlist(tier.id, "user-a", 1);
+
+  await seatService.releaseSeats(tier.id, 1);
+  await waitlistService.offerAvailableSeats(tier.id);
+
+  assert.equal((await repository.getTierById(tier.id)).sold, 1);
+
+  const booking = await waitlistService.acceptOffer(entry.id, "user-a");
+
+  assert.equal(booking.status, "pending");
+  assert.equal(booking.tierId, tier.id);
+  assert.equal(booking.quantity, 1);
+  assert.equal((await repository.getTierById(tier.id)).sold, 1);
+  assert.equal(
+    (await repository.getWaitlistEntryById(entry.id)).status,
+    "accepted",
+  );
+});
+
 test("duplicate waitlist entries are rejected", async () => {
   const { tier, waitlistService } = await setup();
 

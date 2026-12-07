@@ -18,15 +18,16 @@ const repository = createSqliteRepository(undefined, { clock });
 const paymentGateway = createMockPaymentGateway();
 
 const eventService = createEventService(repository);
-const bookingService = createBookingService(repository, paymentGateway, {
-  clock,
-});
 const authService = createAuthService(repository);
 
 const seatService = createSeatService(repository);
 const waitlistService = createWaitlistService(repository, seatService, {
   clock,
   waitlistOfferMs: config.waitlistOfferMs,
+});
+const bookingService = createBookingService(repository, paymentGateway, {
+  clock,
+  waitlistService,
 });
 
 const maintenanceJob = createMaintenanceJob(repository, waitlistService, {

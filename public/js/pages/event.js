@@ -193,7 +193,6 @@ bookingForm.addEventListener("submit", async (event) => {
     displayEvent(currentEvent);
     await showCheckout(booking);
     await refreshWaitlistOffers();
-    setInterval(refreshWaitlistOffers, 15000);
   } catch (error) {
     showError(bookingError, error.message);
     updateAvailability();
@@ -214,6 +213,7 @@ waitlistButton.addEventListener("click", async () => {
     );
 
     waitlistMessage.textContent = `You joined the waitlist. Your position is ${entry.position}.`;
+    await refreshWaitlistOffers();
   } catch (error) {
     waitlistMessage.textContent = error.message;
   } finally {
@@ -221,7 +221,6 @@ waitlistButton.addEventListener("click", async () => {
   }
 });
 
-await refreshWaitlistOffers();
 paySuccessButton.addEventListener("click", async () => {
   paymentMessage.textContent = "";
 
@@ -233,7 +232,6 @@ paySuccessButton.addEventListener("click", async () => {
       "Payment successful! Your booking is confirmed.";
 
     paySuccessButton.disabled = true;
-    cancelButton.disabled = true;
   } catch (error) {
     paymentMessage.textContent = error.message;
   }
@@ -250,10 +248,28 @@ cancelButton.addEventListener("click", async () => {
   cancelButton.disabled = true;
 
   try {
-    await cancelBooking(currentBooking.reference);
+    const cancelledBooking = await cancelBooking(currentBooking.reference);
     await refreshBookingSummary();
+    const handoffNotice =
+      cancelledBooking.waitlistHandoffStatus === "pending"
+        ? " The waitlist update is pending and will retry automatically."
+        : "";
 
-    paymentMessage.textContent = "Your booking has been cancelled.";
+    if (cancelledBooking.refundStatus === "succeeded") {
+      const amount = formatPrice(cancelledBooking.refundCents);
+      paymentMessage.textContent = `Your booking was cancelled. A refund of ${amount} was issued.${handoffNotice}`;
+      refundPreview.textContent = `Actual refund: ${amount}`;
+    } else if (cancelledBooking.refundStatus === "failed") {
+      const amount = formatPrice(cancelledBooking.refundCents);
+      paymentMessage.textContent = `Your booking was cancelled, but the refund of ${amount} failed. Please contact support.${handoffNotice}`;
+      refundPreview.textContent = `Refund failed: ${amount}`;
+    } else if (cancelledBooking.refundCents === 0) {
+      paymentMessage.textContent =
+        `Your booking was cancelled. No refund is due under the policy.${handoffNotice}`;
+      refundPreview.textContent = "Actual refund: none";
+    } else {
+      paymentMessage.textContent = `Your booking has been cancelled.${handoffNotice}`;
+    }
 
     paySuccessButton.disabled = true;
     cancelButton.disabled = true;
@@ -361,6 +377,8 @@ async function loadEvent() {
     }
 
     displayEvent(currentEvent);
+    await refreshWaitlistOffers();
+    setInterval(refreshWaitlistOffers, 15000);
   } catch (error) {
     showError(eventError, error.message);
   }

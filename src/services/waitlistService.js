@@ -19,19 +19,49 @@ export function createWaitlistService(
     for (const entry of waiting) {
       if (entry.quantity > available) break;
 
-      await seatService.reserveSeats(tierId, entry.quantity);
+      const offered = await repository.offerWaitlistEntry(
+        entry.id,
+        clock.now() + waitlistOfferMs,
+      );
 
-      await repository.updateWaitlistEntry(entry.id, {
-        status: "offered",
-        offerExpiresAt: clock.now() + waitlistOfferMs,
-      });
+      if (offered) {
+        available -= entry.quantity;
+      } else {
+        available = await seatService.getAvailableSeats(tierId);
 
-      available -= entry.quantity;
+        if (entry.quantity > available) break;
+      }
     }
   }
 
   async function getAllOfferedEntries() {
     return repository.listAllWaitlistEntries(["offered"]);
+  }
+
+  async function expireOffer(entry) {
+    const expired = await repository.expireWaitlistOffer(
+      entry.id,
+      clock.now(),
+    );
+
+    if (expired) {
+      await completeOfferHandoff(expired);
+    }
+
+    return expired;
+  }
+
+  async function completeOfferHandoff(entry) {
+    await offerAvailableSeats(entry.tierId);
+    await repository.markOfferHandoffComplete(entry.id);
+  }
+
+  async function retryPendingOfferHandoffs() {
+    const pending = await repository.listPendingOfferHandoffs();
+
+    for (const entry of pending) {
+      await completeOfferHandoff(entry);
+    }
   }
 
   return {
@@ -85,74 +115,56 @@ export function createWaitlistService(
         throw new DomainError("NOT_FOUND", "Waitlist offer not found");
       }
 
+      if (entry.status === "expired") {
+        throw new DomainError("OFFER_EXPIRED", "This offer has expired");
+      }
+
       if (entry.status !== "offered") {
         throw new DomainError("INVALID_STATE", "No active offer exists");
       }
 
       if (clock.now() >= entry.offerExpiresAt) {
-        const expired = await repository.updateWaitlistEntry(
-          entry.id,
-          {
-            status: "expired",
-            offerExpiresAt: null,
-          },
-          { expectedStatus: "offered" },
-        );
-
-        if (expired) {
-          await seatService.releaseSeats(entry.tierId, entry.quantity);
-          await offerAvailableSeats(entry.tierId);
-        }
-
+        await expireOffer(entry);
         throw new DomainError("OFFER_EXPIRED", "This offer has expired");
       }
 
-      const accepted = await repository.updateWaitlistEntry(
+      const booking = await repository.acceptWaitlistOffer(
         entry.id,
-        {
-          status: "accepted",
-          offerExpiresAt: null,
-        },
-        { expectedStatus: "offered" },
+        userId,
+        clock.now(),
       );
 
-      if (!accepted) {
+      if (!booking) {
+        const latest = await repository.getWaitlistEntryById(entry.id);
+
+        if (
+          latest &&
+          latest.userId === userId &&
+          (latest.status === "expired" ||
+            (latest.status === "offered" &&
+              clock.now() >= latest.offerExpiresAt))
+        ) {
+          if (latest.status === "offered") {
+            await expireOffer(latest);
+          }
+
+          throw new DomainError("OFFER_EXPIRED", "This offer has expired");
+        }
+
         throw new DomainError("INVALID_STATE", "Offer is no longer available");
       }
-
-      const booking = await repository.createBookingFromReservedSeats(
-        entry.tierId,
-        entry.quantity,
-        userId,
-      );
 
       return booking;
     },
 
     async expireOffers() {
-      const tiers = new Set();
-
       for (const entry of await getAllOfferedEntries()) {
         if (clock.now() < entry.offerExpiresAt) continue;
 
-        const expired = await repository.updateWaitlistEntry(
-          entry.id,
-          {
-            status: "expired",
-            offerExpiresAt: null,
-          },
-          { expectedStatus: "offered" },
-        );
-
-        if (!expired) continue;
-
-        await seatService.releaseSeats(entry.tierId, entry.quantity);
-        tiers.add(entry.tierId);
+        await repository.expireWaitlistOffer(entry.id, clock.now());
       }
 
-      for (const tierId of tiers) {
-        await offerAvailableSeats(tierId);
-      }
+      await retryPendingOfferHandoffs();
     },
   };
 }

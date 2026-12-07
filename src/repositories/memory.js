@@ -159,8 +159,38 @@ export function createMemoryRepository({
       );
     },
 
+    async listPendingWaitlistHandoffs() {
+      return [...store.bookings.values()].filter(
+        (booking) =>
+          booking.status === "cancelled" &&
+          booking.waitlistHandoffStatus === "pending",
+      );
+    },
+
     async cancelBooking(bookingId, options = {}) {
       return cancelBooking(store, bookingId, options);
+    },
+
+    async markWaitlistHandoffComplete(bookingId) {
+      const booking = store.bookings.get(bookingId);
+
+      if (!booking) {
+        throw new DomainError("NOT_FOUND", "Booking not found");
+      }
+
+      if (booking.status !== "cancelled") {
+        throw new DomainError(
+          "INVALID_STATE",
+          "Only cancelled bookings can complete a waitlist handoff",
+        );
+      }
+
+      if (booking.waitlistHandoffStatus !== "pending") {
+        return null;
+      }
+
+      booking.waitlistHandoffStatus = "completed";
+      return booking;
     },
 
     async updateRefundStatus(bookingId, { status, reference = null }) {
@@ -245,10 +275,94 @@ export function createMemoryRepository({
         status: "waiting",
         createdAt: entry.createdAt ?? Date.now(),
         offerExpiresAt: null,
+        handoffStatus: "completed",
       };
 
       waitlistEntries.set(savedEntry.id, savedEntry);
       return savedEntry;
+    },
+
+    async acceptWaitlistOffer(id, userId, now) {
+      const entry = waitlistEntries.get(id);
+
+      if (
+        !entry ||
+        entry.userId !== userId ||
+        entry.status !== "offered" ||
+        !Number.isFinite(entry.offerExpiresAt) ||
+        now >= entry.offerExpiresAt
+      ) {
+        return null;
+      }
+
+      const booking = createBookingFromReservedSeats(
+        store,
+        entry.tierId,
+        entry.quantity,
+        userId,
+        {
+          createdAt: clock.now(),
+          bookingHoldMs,
+        },
+      );
+
+      entry.status = "accepted";
+      entry.offerExpiresAt = null;
+      return booking;
+    },
+
+    async expireWaitlistOffer(id, now) {
+      const entry = waitlistEntries.get(id);
+
+      if (
+        !entry ||
+        entry.status !== "offered" ||
+        now < entry.offerExpiresAt
+      ) {
+        return null;
+      }
+
+      const tier = store.tiers.get(entry.tierId);
+
+      if (!tier || tier.sold < entry.quantity) {
+        throw new DomainError(
+          "INVALID_STATE",
+          "Cannot release an unreserved waitlist offer",
+        );
+      }
+
+      tier.sold -= entry.quantity;
+      entry.status = "expired";
+      entry.offerExpiresAt = null;
+      entry.handoffStatus = "pending";
+      return entry;
+    },
+
+    async listPendingOfferHandoffs() {
+      return [...waitlistEntries.values()]
+        .filter(
+          (entry) =>
+            entry.status === "expired" && entry.handoffStatus === "pending",
+        )
+        .sort(
+          (left, right) =>
+            left.createdAt - right.createdAt || left.id.localeCompare(right.id),
+        );
+    },
+
+    async markOfferHandoffComplete(entryId) {
+      const entry = waitlistEntries.get(entryId);
+
+      if (!entry || entry.status !== "expired") {
+        return null;
+      }
+
+      if (entry.handoffStatus !== "pending") {
+        return null;
+      }
+
+      entry.handoffStatus = "completed";
+      return entry;
     },
 
     async listWaitlistEntries(tierId, statuses = ["waiting", "offered"]) {
@@ -288,6 +402,26 @@ export function createMemoryRepository({
       }
 
       Object.assign(entry, updates);
+      return entry;
+    },
+
+    async offerWaitlistEntry(id, offerExpiresAt) {
+      const entry = waitlistEntries.get(id);
+
+      if (!entry || entry.status !== "waiting") {
+        return null;
+      }
+
+      const tier = store.tiers.get(entry.tierId);
+
+      if (!tier || tier.sold + entry.quantity > tier.capacity) {
+        return null;
+      }
+
+      tier.sold += entry.quantity;
+      entry.status = "offered";
+      entry.offerExpiresAt = offerExpiresAt;
+
       return entry;
     },
 

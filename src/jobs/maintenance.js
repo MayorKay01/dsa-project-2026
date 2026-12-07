@@ -5,6 +5,15 @@ export function createMaintenanceJob(
   waitlistService,
   { clock = createClock() } = {},
 ) {
+  async function retryWaitlistHandoffs() {
+    const pending = await repository.listPendingWaitlistHandoffs();
+
+    for (const booking of pending) {
+      await waitlistService.offerAvailableSeats(booking.tierId);
+      await repository.markWaitlistHandoffComplete(booking.id);
+    }
+  }
+
   return {
     async run() {
       const now = clock.now();
@@ -20,8 +29,6 @@ export function createMaintenanceJob(
           });
 
           expiredBookingCount += 1;
-
-          await waitlistService.offerAvailableSeats(booking.tierId);
         } catch (error) {
           if (error.code !== "ALREADY_CANCELLED") {
             throw error;
@@ -29,6 +36,7 @@ export function createMaintenanceJob(
         }
       }
 
+      await retryWaitlistHandoffs();
       await waitlistService.expireOffers();
 
       return { expiredBookingCount };

@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     CHECK (refund_status IN ('not_required', 'pending', 'succeeded', 'failed')),   
   cancelled_at INTEGER,
   cancellation_reason TEXT,
+  waitlist_handoff_status TEXT NOT NULL DEFAULT 'completed'
+    CHECK (waitlist_handoff_status IN ('pending', 'completed')),
   FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id),
   FOREIGN KEY (customer) REFERENCES users(id)
 );
@@ -78,6 +80,8 @@ CREATE INDEX IF NOT EXISTS idx_events_organizer_id
     CHECK (status IN ('waiting', 'offered', 'accepted', 'expired')),
   created_at INTEGER NOT NULL,
   offer_expires_at INTEGER,
+  handoff_status TEXT NOT NULL DEFAULT 'completed'
+    CHECK (handoff_status IN ('pending', 'completed')),
   FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id),
   FOREIGN KEY (user_id) REFERENCES users(id)
 );

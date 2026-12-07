@@ -291,6 +291,7 @@ export function cancelBooking(
       : "not_required";
   booking.cancelledAt = cancelledAt;
   booking.cancellationReason = cancellationReason;
+  booking.waitlistHandoffStatus = "pending";
 
   return booking;
 }

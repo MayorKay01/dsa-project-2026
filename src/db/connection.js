@@ -40,8 +40,26 @@ function migrateDatabase(database) {
   );
   addColumnIfMissing(database, "bookings", "refund_cents", "INTEGER");
   addColumnIfMissing(database, "bookings", "refund_reference", "TEXT");
+  addColumnIfMissing(
+    database,
+    "bookings",
+    "refund_status",
+    "TEXT NOT NULL DEFAULT 'not_required' CHECK (refund_status IN ('not_required', 'pending', 'succeeded', 'failed'))",
+  );
   addColumnIfMissing(database, "bookings", "cancelled_at", "INTEGER");
   addColumnIfMissing(database, "bookings", "cancellation_reason", "TEXT");
+  addColumnIfMissing(
+    database,
+    "bookings",
+    "waitlist_handoff_status",
+    "TEXT NOT NULL DEFAULT 'completed' CHECK (waitlist_handoff_status IN ('pending', 'completed'))",
+  );
+  addColumnIfMissing(
+    database,
+    "waitlist_entries",
+    "handoff_status",
+    "TEXT NOT NULL DEFAULT 'completed' CHECK (handoff_status IN ('pending', 'completed'))",
+  );
 
   const now = Date.now();
 

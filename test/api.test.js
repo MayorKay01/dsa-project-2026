@@ -24,10 +24,12 @@ async function withServer(options, run) {
   const paymentGateway = options?.paymentGateway || createMockPaymentGateway();
 
   const eventService = createEventService(repository);
-  const bookingService = createBookingService(repository, paymentGateway);
   const authService = createAuthService(repository);
   const seatService = createSeatService(repository);
   const waitlistService = createWaitlistService(repository, seatService);
+  const bookingService = createBookingService(repository, paymentGateway, {
+    waitlistService,
+  });
 
   const app = createApp({
     configureRouter(router) {
@@ -62,7 +64,7 @@ async function withServer(options, run) {
   }
 }
 
-async function createPublishedEvent(baseUrl) {
+async function createPublishedEvent(baseUrl, capacity = 50) {
   const signupResponse = await fetch(`${baseUrl}/api/auth/signup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -104,7 +106,7 @@ async function createPublishedEvent(baseUrl) {
     body: JSON.stringify({
       name: "Regular",
       priceCents: 500000,
-      capacity: 50,
+      capacity,
     }),
   });
 
@@ -916,6 +918,40 @@ test("prevents payment for a cancelled booking", async () => {
 
     const result = await paymentResponse.json();
     assert.equal(result.error.code, "INVALID_TRANSITION");
+  });
+});
+
+test("attendees can join a sold-out waitlist through the API", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl, 1);
+    const attendee = await signupUser(
+      baseUrl,
+      "attendee",
+      "waitlist-attendee@example.com",
+    );
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${attendee.token}`,
+    };
+
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
+    });
+
+    assert.equal(bookingResponse.status, 201);
+
+    const response = await fetch(`${baseUrl}/api/waitlist`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
+    });
+
+    assert.equal(response.status, 201);
+    const { data } = await response.json();
+    assert.equal(data.status, "waiting");
+    assert.equal(data.position, 1);
   });
 });
 

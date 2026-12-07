@@ -5,10 +5,19 @@ import { assertTransition } from "../domain/bookingStateMachine.js";
 export function createBookingService(
   repository,
   paymentGateway,
-  { clock = createClock() } = {},
+  { clock = createClock(), waitlistService } = {},
 ) {
-  if (!repository || !paymentGateway) {
-    throw new Error("A repository and payment gateway are required");
+  if (!repository || !paymentGateway || !waitlistService) {
+    throw new Error(
+      "A repository, payment gateway, and waitlist service are required",
+    );
+  }
+
+  async function completeWaitlistHandoff(booking) {
+    await waitlistService.offerAvailableSeats(booking.tierId);
+    const completed = await repository.markWaitlistHandoffComplete(booking.id);
+
+    return completed ?? repository.getBookingById(booking.id);
   }
 
   return {
@@ -112,6 +121,13 @@ export function createBookingService(
 
         const error = new Error("Booking hold has expired");
         error.code = "BOOKING_EXPIRED";
+
+        try {
+          await completeWaitlistHandoff(booking);
+        } catch (handoffError) {
+          error.cause = handoffError;
+        }
+
         throw error;
       }
 
@@ -175,29 +191,55 @@ export function createBookingService(
         cancelledAt: clock.now(),
       });
 
-      if (cancelledBooking.refundStatus !== "pending") {
-        return cancelledBooking;
-      }
+      let updatedBooking = cancelledBooking;
+      let waitlistError;
 
       try {
-        const refund = await paymentGateway.refund({
-          amountCents: refundCents,
-          bookingId: booking.id,
-        });
-
-        const updatedBooking = await repository.updateRefundStatus(booking.id, {
-          status: refund.success ? "succeeded" : "failed",
-          reference: refund.reference ?? null,
-        });
-
-        return updatedBooking;
+        updatedBooking =
+          (await completeWaitlistHandoff(cancelledBooking)) ?? cancelledBooking;
       } catch (error) {
-        await repository.updateRefundStatus(booking.id, {
-          status: "failed",
-        });
-
-        throw error;
+        waitlistError = error;
       }
+
+      let refundError;
+
+      if (cancelledBooking.refundStatus === "pending") {
+        try {
+          const refund = await paymentGateway.refund({
+            amountCents: refundCents,
+            bookingId: booking.id,
+          });
+
+          updatedBooking = await repository.updateRefundStatus(booking.id, {
+            status: refund.success ? "succeeded" : "failed",
+            reference: refund.reference ?? null,
+          });
+        } catch (error) {
+          try {
+            await repository.updateRefundStatus(booking.id, {
+              status: "failed",
+            });
+          } catch (statusError) {
+            refundError = new AggregateError(
+              [error, statusError],
+              "Refund failed and its status could not be recorded",
+            );
+          }
+
+          refundError ??= error;
+        }
+      }
+
+      if (refundError && waitlistError) {
+        throw new AggregateError(
+          [refundError, waitlistError],
+          "Cancellation completed, but refund and waitlist processing failed",
+        );
+      }
+
+      if (refundError) throw refundError;
+
+      return updatedBooking;
     },
   };
 }

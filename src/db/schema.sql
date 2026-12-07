@@ -49,8 +49,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   refund_cents INTEGER,
     refund_reference TEXT,
   refund_status TEXT NOT NULL DEFAULT 'not_required'
-    CHECK (refund_status IN ('not_required', 'pending', 'succeeded', 'failed')),
-   
+    CHECK (refund_status IN ('not_required', 'pending', 'succeeded', 'failed')),   
   cancelled_at INTEGER,
   cancellation_reason TEXT,
   FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id),

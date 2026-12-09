@@ -866,55 +866,55 @@ test("a user cannot pay for another user's booking", async () => {
 
     assert.equal(response.status, 404);
   });
+});
 
-  test("a user cannot cancel another user's booking", async () => {
-    await withServer({}, async (baseUrl) => {
-      const { tier } = await createPublishedEvent(baseUrl);
-      const owner = await signupUser(baseUrl);
-      const anotherUser = await signupUser(
-        baseUrl,
-        "attendee",
-        "another-canceller@example.com",
-      );
+test("a user cannot cancel another user's booking", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl);
+    const owner = await signupUser(baseUrl);
+    const anotherUser = await signupUser(
+      baseUrl,
+      "attendee",
+      "another-canceller@example.com",
+    );
 
-      const ownerHeaders = {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${owner.token}`,
-      };
+    const ownerHeaders = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${owner.token}`,
+    };
 
-      const anotherUserHeaders = {
-        Authorization: `Bearer ${anotherUser.token}`,
-      };
+    const anotherUserHeaders = {
+      Authorization: `Bearer ${anotherUser.token}`,
+    };
 
-      const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
-        method: "POST",
-        headers: ownerHeaders,
-        body: JSON.stringify({
-          tierId: tier.id,
-          quantity: 1,
-        }),
-      });
-
-      const { data: booking } = await bookingResponse.json();
-
-      const response = await fetch(
-        `${baseUrl}/api/bookings/${booking.reference}/cancel`,
-        {
-          method: "POST",
-          headers: anotherUserHeaders,
-        },
-      );
-
-      assert.equal(response.status, 404);
-
-      const ownerBookings = await fetch(`${baseUrl}/api/bookings/mine`, {
-        headers: ownerHeaders,
-      });
-
-      const { data: bookings } = await ownerBookings.json();
-
-      assert.equal(bookings[0].status, "pending");
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers: ownerHeaders,
+      body: JSON.stringify({
+        tierId: tier.id,
+        quantity: 1,
+      }),
     });
+
+    const { data: booking } = await bookingResponse.json();
+
+    const response = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}/cancel`,
+      {
+        method: "POST",
+        headers: anotherUserHeaders,
+      },
+    );
+
+    assert.equal(response.status, 404);
+
+    const ownerBookings = await fetch(`${baseUrl}/api/bookings/mine`, {
+      headers: ownerHeaders,
+    });
+
+    const { data: bookings } = await ownerBookings.json();
+
+    assert.equal(bookings[0].status, "pending");
   });
 });
 test("a declined payment leaves the booking pending and allows a retry", async () => {

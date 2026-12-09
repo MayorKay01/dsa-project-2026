@@ -355,3 +355,23 @@ I learned the difference between authentication and authorization, how passwords
 **What I learned:**
 
 I learned how to implement time-based business rules, calculate refunds using exact date boundaries, manage FIFO waitlists, reserve seats during timed offers, and expire unpaid bookings. I also gained experience using controllable clocks for testing, preventing duplicate seat releases, and coordinating background maintenance jobs with repository and service logic.
+
+---
+
+## Build 9 — Accidental CSRF API Changes and Correction
+
+During Build 9 follow-up work, an unrelated prompt accidentally introduced
+CSRF token state, a CSRF recovery request, automatic retry logic, and a
+`requestOnce()` refactor in `public/js/api.js`. These changes were not part of
+the Build 9 requirements.
+
+The scope error was identified when the requested work was clarified as
+removing only the accidental CSRF changes. The API file's consumers were
+checked before editing. The CSRF state, recovery helper, error predicate,
+retry path, request-helper refactor, and added credentials option were removed.
+The existing request behavior was restored, while `checkInTicket()` and the
+`logout()` export were preserved.
+
+After the correction, `node --test test/frontend-api.test.js` passed all 19
+tests and `git diff --check` passed. The temporary CSRF changes were not
+deployed or merged.

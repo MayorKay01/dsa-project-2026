@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Router } from "./router.js";
+import { SECURITY_HEADERS } from "./securityHeaders.js";
+import { createRateLimiter } from "../lib/rateLimit.js";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.resolve(currentDirectory, "../../public");
@@ -19,11 +21,37 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
 };
 
+const DEFAULT_RATE_LIMITS = {
+  login: { maxRequests: 10, windowMs: 15 * 60 * 1000 },
+  checkin: { maxRequests: 60, windowMs: 60 * 1000 },
+};
+
 function sendJson(response, statusCode, data) {
   response.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
   });
   response.end(JSON.stringify(data));
+}
+
+function getClientIp(request) {
+  const address = request.socket?.remoteAddress || "unknown";
+
+  return address.startsWith("::ffff:") ? address.slice(7) : address;
+}
+
+function sendRateLimitError(response, retryAfterSeconds) {
+  response.writeHead(429, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Retry-After": String(retryAfterSeconds),
+  });
+  response.end(
+    JSON.stringify({
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many requests. Please try again later.",
+      },
+    }),
+  );
 }
 
 async function readJson(request) {
@@ -95,8 +123,16 @@ async function serveStaticFile(pathname, response) {
   }
 }
 
-export function createApp({ configureRouter } = {}) {
+export function createApp({ configureRouter, rateLimits = {} } = {}) {
   const router = new Router();
+  const loginRateLimit = createRateLimiter({
+    ...DEFAULT_RATE_LIMITS.login,
+    ...rateLimits.login,
+  });
+  const checkinRateLimit = createRateLimiter({
+    ...DEFAULT_RATE_LIMITS.checkin,
+    ...rateLimits.checkin,
+  });
 
   router.get("/health", (_request, response) => {
     sendJson(response, 200, { status: "ok" });
@@ -105,6 +141,10 @@ export function createApp({ configureRouter } = {}) {
   configureRouter?.(router);
 
   return async function app(request, response) {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      response.setHeader(name, value);
+    }
+
     try {
       let requestUrl;
 
@@ -120,6 +160,21 @@ export function createApp({ configureRouter } = {}) {
         throw error;
       }
       const pathname = requestUrl.pathname;
+      const rateLimiter =
+        request.method === "POST" && pathname === "/api/auth/login"
+          ? loginRateLimit
+          : request.method === "POST" && pathname === "/api/checkin"
+            ? checkinRateLimit
+            : null;
+
+      if (rateLimiter) {
+        const result = rateLimiter(getClientIp(request));
+
+        if (result.limited) {
+          sendRateLimitError(response, result.retryAfterSeconds);
+          return;
+        }
+      }
 
       const matchedRoute = router.match(request.method, pathname);
 

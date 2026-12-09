@@ -36,6 +36,8 @@ function showForm(formName) {
 function redirectUser(user) {
   if (user.role === "organizer") {
     window.location.href = "./organizer.html";
+  } else if (user.role === "staff") {
+    window.location.href = "./checkin.html";
   } else {
     window.location.href = "./tickets.html";
   }

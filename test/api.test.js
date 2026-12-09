@@ -13,7 +13,12 @@ import { createMockPaymentGateway } from "../src/lib/mockPaymentGateway.js";
 import { createAuthService } from "../src/services/authService.js";
 import { createSeatService } from "../src/services/seatService.js";
 import { createWaitlistService } from "../src/services/waitlistService.js";
-import { verifyTicketToken } from "../src/lib/ticketToken.js";
+import {
+  signTicketToken,
+  verifyTicketToken,
+} from "../src/lib/ticketToken.js";
+import { createCheckInService } from "../src/services/checkinService.js";
+import { signToken } from "../src/lib/token.js";
 process.env.JWT_SECRET = "test-only-secret-key-for-build-seven-tests";
 process.env.TICKET_SIGNING_SECRET =
   "test-only-ticket-signing-secret-for-api-tests";
@@ -33,6 +38,7 @@ async function withServer(options, run) {
   const bookingService = createBookingService(repository, paymentGateway, {
     waitlistService,
   });
+  const checkInService = createCheckInService(repository);
 
   const app = createApp({
     configureRouter(router) {
@@ -42,6 +48,7 @@ async function withServer(options, run) {
         authService,
         seatService,
         waitlistService,
+        checkInService,
       });
     },
   });
@@ -67,7 +74,11 @@ async function withServer(options, run) {
   }
 }
 
-async function createPublishedEvent(baseUrl, capacity = 50) {
+async function createPublishedEvent(
+  baseUrl,
+  capacity = 50,
+  startsAt = "2027-06-15T10:00:00.000Z",
+) {
   const signupResponse = await fetch(`${baseUrl}/api/auth/signup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -96,7 +107,7 @@ async function createPublishedEvent(baseUrl, capacity = 50) {
       title: "JavaScript Conference",
       city: "Lagos",
       venue: "Convention Centre",
-      startsAt: "2027-06-15T10:00:00.000Z",
+      startsAt,
     }),
   });
 
@@ -134,6 +145,11 @@ async function signupUser(
   role = "attendee",
   email = `${role}@example.com`,
 ) {
+  if (role === "staff") {
+    const user = { id: "test-staff-user", email, role };
+    return { user, token: signToken(user) };
+  }
+
   const response = await fetch(`${baseUrl}/api/auth/signup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -149,6 +165,61 @@ async function signupUser(
 
   const { data } = await response.json();
   return data;
+}
+
+async function createPaidTicket(baseUrl) {
+  const { event, tier } = await createPublishedEvent(
+    baseUrl,
+    50,
+    "2099-06-15T10:00:00.000Z",
+  );
+  const attendee = await signupUser(
+    baseUrl,
+    "attendee",
+    "ticket-buyer@example.com",
+  );
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${attendee.token}`,
+  };
+  const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
+  });
+  assert.equal(bookingResponse.status, 201);
+  const { data: booking } = await bookingResponse.json();
+
+  const paymentResponse = await fetch(
+    `${baseUrl}/api/bookings/${booking.reference}/pay`,
+    { method: "POST", headers },
+  );
+  assert.equal(paymentResponse.status, 200);
+
+  const bookingsResponse = await fetch(`${baseUrl}/api/bookings/mine`, {
+    headers,
+  });
+  const { data: bookings } = await bookingsResponse.json();
+
+  return {
+    event,
+    booking,
+    attendee,
+    ticketToken: bookings.find(
+      (item) => item.reference === booking.reference,
+    ).ticketToken,
+  };
+}
+
+async function checkIn(baseUrl, token, ticketToken, eventId) {
+  return fetch(`${baseUrl}/api/checkin`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ ticketToken, eventId }),
+  });
 }
 
 async function createDraftEvent(baseUrl) {
@@ -1198,6 +1269,41 @@ test("signup rejects unknown account roles", async () => {
   });
 });
 
+test("signup does not allow callers to assign themselves the staff role", async () => {
+  await withServer({}, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Test User",
+        email: "self-assigned-staff@example.com",
+        password: "password123",
+        role: "staff",
+      }),
+    });
+
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, "VALIDATION");
+  });
+});
+
+test("there is no public staff provisioning endpoint", async () => {
+  await withServer({}, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/provision-staff`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Public Staff",
+        email: "public-staff@example.com",
+        password: "password123",
+      }),
+    });
+
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).error.code, "NOT_FOUND");
+  });
+});
+
 test("signup rejects duplicate emails regardless of letter casing", async () => {
   await withServer({}, async (baseUrl) => {
     await signupUser(baseUrl, "attendee", "Mayowa@example.com");
@@ -1217,5 +1323,171 @@ test("signup rejects duplicate emails regardless of letter casing", async () => 
 
     const result = await response.json();
     assert.equal(result.error.code, "EMAIL_TAKEN");
+  });
+});
+
+test("check-in rejects forged and malformed ticket tokens", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event, ticketToken } = await createPaidTicket(baseUrl);
+    const staff = await signupUser(baseUrl, "staff");
+    const [header, payload, signature] = ticketToken.split(".");
+    const forgedSignature = `${
+      signature[0] === "A" ? "B" : "A"
+    }${signature.slice(1)}`;
+
+    for (const token of [
+      `${header}.${payload}.${forgedSignature}`,
+      "not.a.ticket",
+    ]) {
+      const response = await checkIn(baseUrl, staff.token, token, event.id);
+      const result = await response.json();
+
+      assert.equal(response.status, 400);
+      assert.equal(result.error.code, "INVALID_TICKET");
+    }
+  });
+});
+
+test("check-in rejects unpaid bookings", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event, tier } = await createPublishedEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${attendee.token}`,
+      },
+      body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
+    });
+    const { data: booking } = await bookingResponse.json();
+    const staff = await signupUser(baseUrl, "staff");
+    const response = await checkIn(
+      baseUrl,
+      staff.token,
+      signTicketToken(booking.reference),
+      event.id,
+    );
+
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).error.code, "TICKET_NOT_ELIGIBLE");
+  });
+});
+
+test("check-in rejects cancelled and refunded bookings", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event, booking, attendee, ticketToken } =
+      await createPaidTicket(baseUrl);
+    const staff = await signupUser(baseUrl, "staff");
+    const cancelResponse = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}/cancel`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${attendee.token}`,
+        },
+      },
+    );
+    assert.equal(cancelResponse.status, 200);
+    const { data: cancelledBooking } = await cancelResponse.json();
+    assert.equal(cancelledBooking.refundStatus, "succeeded");
+
+    const response = await checkIn(
+      baseUrl,
+      staff.token,
+      ticketToken,
+      event.id,
+    );
+
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).error.code, "TICKET_NOT_ELIGIBLE");
+  });
+});
+
+test("check-in requires staff and rejects tickets for another event", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event, ticketToken, attendee } = await createPaidTicket(baseUrl);
+    const attendeeResponse = await checkIn(
+      baseUrl,
+      attendee.token,
+      ticketToken,
+      event.id,
+    );
+
+    assert.equal(attendeeResponse.status, 403);
+    assert.equal((await attendeeResponse.json()).error.code, "FORBIDDEN");
+
+    const staff = await signupUser(baseUrl, "staff");
+    const wrongEventResponse = await checkIn(
+      baseUrl,
+      staff.token,
+      ticketToken,
+      "different-event",
+    );
+
+    assert.equal(wrongEventResponse.status, 409);
+    assert.equal(
+      (await wrongEventResponse.json()).error.code,
+      "WRONG_EVENT",
+    );
+  });
+});
+
+test("check-in reports the original time for duplicate scans", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { event, ticketToken } = await createPaidTicket(baseUrl);
+    const staff = await signupUser(baseUrl, "staff");
+    const firstResponse = await checkIn(
+      baseUrl,
+      staff.token,
+      ticketToken,
+      event.id,
+    );
+    const { data: firstResult } = await firstResponse.json();
+
+    assert.equal(firstResponse.status, 200);
+
+    const duplicateResponse = await checkIn(
+      baseUrl,
+      staff.token,
+      ticketToken,
+      event.id,
+    );
+    const duplicateResult = await duplicateResponse.json();
+
+    assert.equal(duplicateResponse.status, 409);
+    assert.equal(duplicateResult.error.code, "ALREADY_CHECKED_IN");
+    assert.equal(
+      duplicateResult.error.checkedInAt,
+      firstResult.checkedInAt,
+    );
+  });
+});
+
+test("simultaneous SQLite check-ins allow exactly one scan", async () => {
+  await withServer({ repositoryType: "sqlite" }, async (baseUrl) => {
+    const { event, ticketToken } = await createPaidTicket(baseUrl);
+    const staff = await signupUser(baseUrl, "staff");
+    const responses = await Promise.all([
+      checkIn(baseUrl, staff.token, ticketToken, event.id),
+      checkIn(baseUrl, staff.token, ticketToken, event.id),
+    ]);
+    const results = await Promise.all(
+      responses.map((response) => response.json()),
+    );
+    const successful = responses.filter((response) => response.status === 200);
+    const duplicates = responses.filter((response) => response.status === 409);
+
+    assert.equal(successful.length, 1);
+    assert.equal(duplicates.length, 1);
+    assert.equal(
+      results.find((result) => result.error).error.code,
+      "ALREADY_CHECKED_IN",
+    );
+    assert.equal(
+      results.find((result) => result.data).data.checkedInAt,
+      results.find((result) => result.error).error.checkedInAt,
+    );
   });
 });

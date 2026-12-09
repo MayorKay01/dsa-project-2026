@@ -65,6 +65,7 @@ function mapBooking(row) {
     refundReference: row.refund_reference,
     refundStatus: row.refund_status,
     cancelledAt: row.cancelled_at,
+    checkedInAt: row.checked_in_at,
     cancellationReason: row.cancellation_reason,
     waitlistHandoffStatus: row.waitlist_handoff_status,
   };
@@ -737,6 +738,38 @@ VALUES (?, ?, ?, ?, ?, ?, ?)
         .get(reference);
 
       return mapBooking(row);
+    },
+
+    async checkInBooking(reference, eventId, checkedInAt) {
+      const result = db
+        .prepare(
+          `
+          UPDATE bookings
+          SET checked_in_at = ?
+          WHERE reference = ?
+            AND status = 'paid'
+            AND cancelled_at IS NULL
+            AND refund_status NOT IN ('pending', 'succeeded')
+            AND checked_in_at IS NULL
+            AND tier_id IN (
+              SELECT id FROM ticket_tiers WHERE event_id = ?
+            )
+        `,
+        )
+        .run(checkedInAt, reference, eventId);
+
+      if (result.changes === 1) {
+        return { checkedIn: true, checkedInAt };
+      }
+
+      const booking = db
+        .prepare("SELECT checked_in_at FROM bookings WHERE reference = ?")
+        .get(reference);
+
+      return {
+        checkedIn: false,
+        checkedInAt: booking?.checked_in_at ?? null,
+      };
     },
 
     async listBookingsByCustomer(userId) {

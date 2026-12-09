@@ -29,17 +29,27 @@ function handleError(error, response) {
       BOOKING_EXPIRED: 409,
       EVENT_STARTED: 409,
       ALREADY_CANCELLED: 409,
+      INVALID_TICKET: 400,
+      TICKET_NOT_ELIGIBLE: 409,
+      WRONG_EVENT: 409,
+      ALREADY_CHECKED_IN: 409,
     }[error.code] ||
     500;
 
+  const errorResponse = {
+    code: error.code || "INTERNAL_SERVER_ERROR",
+    message:
+      statusCode === 500
+        ? "An unexpected server error occurred"
+        : error.message,
+  };
+
+  if (Number.isSafeInteger(error.details?.checkedInAt)) {
+    errorResponse.checkedInAt = error.details.checkedInAt;
+  }
+
   sendJson(response, statusCode, {
-    error: {
-      code: error.code || "INTERNAL_SERVER_ERROR",
-      message:
-        statusCode === 500
-          ? "An unexpected server error occurred"
-          : error.message,
-    },
+    error: errorResponse,
   });
 }
 
@@ -55,7 +65,13 @@ function route(handler) {
 
 export function registerRoutes(
   router,
-  { eventService, bookingService, authService, waitlistService },
+  {
+    eventService,
+    bookingService,
+    authService,
+    waitlistService,
+    checkInService,
+  },
 ) {
   router.post(
     "/api/auth/signup",
@@ -223,6 +239,17 @@ export function registerRoutes(
       const bookings = await bookingService.listMyBookings(user.id);
 
       sendJson(response, 200, { data: bookings });
+    }),
+  );
+
+  router.post(
+    "/api/checkin",
+    route(async (request, response) => {
+      requireRole(request, ["staff"]);
+      const { ticketToken, eventId } = request.body;
+      const result = await checkInService.checkIn(ticketToken, eventId);
+
+      sendJson(response, 200, { data: result });
     }),
   );
 

@@ -1,6 +1,6 @@
 import { listMyBookings, getCurrentUser } from "../api.js";
 import { clearSession, getToken } from "../session.js";
-import qrcode from "../vendor/qrcode.mjs";
+import qrcode from "../qr.js";
 
 const loading = document.querySelector("#tickets-loading");
 const errorMessage = document.querySelector("#tickets-error");

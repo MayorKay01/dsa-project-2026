@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     CHECK (refund_status IN ('not_required', 'pending', 'succeeded', 'failed')),   
   cancelled_at INTEGER,
   cancellation_reason TEXT,
+  checked_in_at INTEGER,
   waitlist_handoff_status TEXT NOT NULL DEFAULT 'completed'
     CHECK (waitlist_handoff_status IN ('pending', 'completed')),
   FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id),

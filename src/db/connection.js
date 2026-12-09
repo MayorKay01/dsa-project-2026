@@ -48,6 +48,7 @@ function migrateDatabase(database) {
   );
   addColumnIfMissing(database, "bookings", "cancelled_at", "INTEGER");
   addColumnIfMissing(database, "bookings", "cancellation_reason", "TEXT");
+  addColumnIfMissing(database, "bookings", "checked_in_at", "INTEGER");
   addColumnIfMissing(
     database,
     "bookings",

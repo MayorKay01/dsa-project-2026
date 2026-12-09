@@ -8,6 +8,7 @@ import { createBookingService } from "./services/bookingService.js";
 import { createAuthService } from "./services/authService.js";
 import { createSeatService } from "./services/seatService.js";
 import { createWaitlistService } from "./services/waitlistService.js";
+import { createCheckInService } from "./services/checkinService.js";
 import { createMaintenanceJob } from "./jobs/maintenance.js";
 import { createClock } from "./lib/clock.js";
 import { createMockPaymentGateway } from "./lib/mockPaymentGateway.js";
@@ -29,6 +30,7 @@ const bookingService = createBookingService(repository, paymentGateway, {
   clock,
   waitlistService,
 });
+const checkInService = createCheckInService(repository, { clock });
 
 const maintenanceJob = createMaintenanceJob(repository, waitlistService, {
   clock,
@@ -41,6 +43,7 @@ const app = createApp({
       bookingService,
       authService,
       waitlistService,
+      checkInService,
     });
   },
 });

@@ -1,4 +1,4 @@
-﻿import { getToken } from "./session.js";
+﻿import { clearSession, getToken } from "./session.js";
 
 const validSortOptions = ["date", "price", "availability"];
 
@@ -34,6 +34,7 @@ async function request(path, options = {}, authenticated = false) {
 
     error.status = response.status;
     error.code = result.error?.code;
+    error.checkedInAt = result.error?.checkedInAt;
 
     throw error;
   }
@@ -165,6 +166,21 @@ export async function login(email, password) {
 
 export async function getCurrentUser() {
   return request("/api/auth/me", {}, true);
+}
+
+export function logout() {
+  clearSession();
+}
+
+export async function checkInTicket(ticketToken, eventId) {
+  return request(
+    "/api/checkin",
+    {
+      method: "POST",
+      body: JSON.stringify({ ticketToken, eventId }),
+    },
+    true,
+  );
 }
 
 export async function listOrganizerEvents() {

@@ -879,3 +879,68 @@ test("Build 8 migration adds refund columns and preserves Build 7 bookings", () 
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("Build 9 migration adds checked_in_at to a Build 8 database without losing booking data", () => {
+  const directory = mkdtempSync(join(tmpdir(), "ticketing-build-8-"));
+  const path = join(directory, "legacy.db");
+  const legacyDb = new DatabaseSync(path);
+
+  legacyDb.exec(`
+    CREATE TABLE bookings (
+      id TEXT PRIMARY KEY,
+      reference TEXT NOT NULL UNIQUE,
+      tier_id TEXT NOT NULL,
+      customer TEXT NOT NULL,
+      quantity INTEGER NOT NULL,
+      total_cents INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      created_at INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER NOT NULL DEFAULT 0,
+      refund_cents INTEGER,
+      refund_reference TEXT,
+      refund_status TEXT NOT NULL DEFAULT 'not_required',
+      cancelled_at INTEGER,
+      cancellation_reason TEXT,
+      waitlist_handoff_status TEXT NOT NULL DEFAULT 'completed'
+    );
+    INSERT INTO bookings (
+      id, reference, tier_id, customer, quantity, total_cents, status,
+      created_at, expires_at, refund_cents, refund_reference, refund_status,
+      cancelled_at, cancellation_reason, waitlist_handoff_status
+    ) VALUES (
+      'build-8-booking', 'BUILD-8-REF', 'tier-1', 'user-1', 2, 10000, 'paid',
+      1800000000000, 1800000900000, NULL, NULL, 'not_required',
+      NULL, NULL, 'completed'
+    );
+  `);
+  legacyDb.close();
+
+  let migratedDb;
+
+  try {
+    migratedDb = createDatabase(path);
+    const booking = migratedDb
+      .prepare("SELECT * FROM bookings WHERE id = ?")
+      .get("build-8-booking");
+    const columns = migratedDb
+      .prepare("PRAGMA table_info(bookings)")
+      .all()
+      .map((column) => column.name);
+
+    assert.ok(columns.includes("checked_in_at"));
+    assert.equal(booking.reference, "BUILD-8-REF");
+    assert.equal(booking.tier_id, "tier-1");
+    assert.equal(booking.customer, "user-1");
+    assert.equal(booking.quantity, 2);
+    assert.equal(booking.total_cents, 10000);
+    assert.equal(booking.status, "paid");
+    assert.equal(booking.created_at, 1800000000000);
+    assert.equal(booking.expires_at, 1800000900000);
+    assert.equal(booking.refund_status, "not_required");
+    assert.equal(booking.waitlist_handoff_status, "completed");
+    assert.equal(booking.checked_in_at, null);
+  } finally {
+    migratedDb?.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import qrcode from "../public/js/vendor/qrcode.mjs";
+import qrcode from "../public/js/qr.js";
 import { signTicketToken } from "../src/lib/ticketToken.js";
 
 process.env.TICKET_SIGNING_SECRET =

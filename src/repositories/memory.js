@@ -144,6 +144,30 @@ export function createMemoryRepository({
       return findBookingByReference(store, reference) ?? null;
     },
 
+    async checkInBooking(reference, eventId, checkedInAt) {
+      const booking = findBookingByReference(store, reference);
+      const tier = booking ? store.tiers.get(booking.tierId) : null;
+
+      if (
+        !booking ||
+        !tier ||
+        tier.eventId !== eventId ||
+        booking.status !== "paid" ||
+        booking.cancelledAt != null ||
+        booking.refundStatus === "pending" ||
+        booking.refundStatus === "succeeded"
+      ) {
+        return { checkedIn: false, checkedInAt: null };
+      }
+
+      if (booking.checkedInAt != null) {
+        return { checkedIn: false, checkedInAt: booking.checkedInAt };
+      }
+
+      booking.checkedInAt = checkedInAt;
+      return { checkedIn: true, checkedInAt };
+    },
+
     async listBookingsByCustomer(userId) {
       return [...store.bookings.values()].filter(
         (booking) => booking.customer === userId,

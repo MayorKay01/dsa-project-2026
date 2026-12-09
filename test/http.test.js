@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 
 import { Router } from "../src/http/router.js";
 import { createApp } from "../src/http/app.js";
 
-async function withServer(app, run) {
+async function withServer(app, run, listenHost = "127.0.0.1") {
   const server = createServer(app);
 
   await new Promise((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
+    server.listen(0, listenHost, resolve);
   });
 
   try {
@@ -95,9 +95,113 @@ test("GET / serves the public index.html file", async () => {
   });
 });
 
+test("security headers are applied to API and static responses", async () => {
+  await withServer(createApp(), async (baseUrl) => {
+    for (const path of ["/health", "/"]) {
+      const response = await fetch(`${baseUrl}${path}`);
+      const policy = response.headers.get("content-security-policy");
+
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+      assert.ok(policy);
+      assert.match(policy, /script-src 'self'/);
+      assert.match(policy, /style-src 'self'/);
+      assert.match(policy, /img-src 'self' data:/);
+      assert.doesNotMatch(policy, /unsafe-inline/);
+    }
+  });
+});
+
+test("login and check-in limits are per IP and allow requests within limit", async () => {
+  const app = createApp({
+    rateLimits: {
+      login: { maxRequests: 2, windowMs: 60_000 },
+      checkin: { maxRequests: 1, windowMs: 60_000 },
+    },
+    configureRouter(router) {
+      router.post("/api/auth/login", (_request, response) => {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ data: { ok: true } }));
+      });
+      router.post("/api/checkin", (_request, response) => {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ data: { ok: true } }));
+      });
+    },
+  });
+
+  await withServer(
+    app,
+    async (baseUrl) => {
+      const post = (localAddress, path, headers = {}) =>
+        new Promise((resolve, reject) => {
+          const url = new URL(`${baseUrl}${path}`);
+          const request = httpRequest(
+            {
+              hostname: url.hostname,
+              port: url.port,
+              path: url.pathname,
+              method: "POST",
+              localAddress,
+              headers: { "Content-Type": "application/json", ...headers },
+            },
+            (response) => {
+              let body = "";
+              response.setEncoding("utf8");
+              response.on("data", (chunk) => {
+                body += chunk;
+              });
+              response.on("end", () => {
+                resolve({
+                  status: response.statusCode,
+                  headers: response.headers,
+                  async json() {
+                    return JSON.parse(body);
+                  },
+                });
+              });
+            },
+          );
+          request.on("error", reject);
+          request.end("{}");
+        });
+
+      assert.equal(
+        (await post("127.0.0.1", "/api/auth/login")).status,
+        200,
+      );
+      assert.equal(
+        (await post("127.0.0.1", "/api/auth/login")).status,
+        200,
+      );
+
+      const limitedLogin = await post("127.0.0.1", "/api/auth/login", {
+        "X-Forwarded-For": "127.0.0.2",
+      });
+      assert.equal(limitedLogin.status, 429);
+      assert.equal(limitedLogin.headers["retry-after"], "60");
+      assert.deepEqual(await limitedLogin.json(), {
+        error: {
+          code: "RATE_LIMITED",
+          message: "Too many requests. Please try again later.",
+        },
+      });
+      assert.equal(
+        (await post("127.0.0.2", "/api/auth/login")).status,
+        200,
+      );
+
+      assert.equal((await post("127.0.0.1", "/api/checkin")).status, 200);
+      assert.equal((await post("127.0.0.1", "/api/checkin")).status, 429);
+      assert.equal((await post("127.0.0.2", "/api/checkin")).status, 200);
+    },
+    "0.0.0.0",
+  );
+});
+
 test("serves browser ES modules with a JavaScript content type", async () => {
   await withServer(createApp(), async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/js/vendor/qrcode.mjs`);
+    const response = await fetch(`${baseUrl}/js/qr.js`);
 
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /text\/javascript/);

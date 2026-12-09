@@ -12,6 +12,7 @@ import {
   signup,
   login,
   getCurrentUser,
+  checkInTicket,
 } from "../public/js/api.js";
 
 let fetchCalls;
@@ -188,6 +189,32 @@ describe("Frontend authentication API", () => {
       fetchCalls[0].options.headers.Authorization,
       "Bearer test-token",
     );
+  });
+
+  it("sends an authenticated check-in request", async () => {
+    mockResponse({
+      reference: "ABCD2345",
+      eventId: "event-001",
+      checkedInAt: 123,
+    });
+
+    const result = await checkInTicket("signed-ticket-token", "event-001");
+
+    assert.deepEqual(result, {
+      reference: "ABCD2345",
+      eventId: "event-001",
+      checkedInAt: 123,
+    });
+    assert.equal(fetchCalls[0].url, "/api/checkin");
+    assert.equal(fetchCalls[0].options.method, "POST");
+    assert.equal(
+      fetchCalls[0].options.headers.Authorization,
+      "Bearer test-token",
+    );
+    assert.deepEqual(JSON.parse(fetchCalls[0].options.body), {
+      ticketToken: "signed-ticket-token",
+      eventId: "event-001",
+    });
   });
 
   it("rejects authenticated requests without a token", async () => {

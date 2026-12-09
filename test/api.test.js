@@ -13,7 +13,10 @@ import { createMockPaymentGateway } from "../src/lib/mockPaymentGateway.js";
 import { createAuthService } from "../src/services/authService.js";
 import { createSeatService } from "../src/services/seatService.js";
 import { createWaitlistService } from "../src/services/waitlistService.js";
+import { verifyTicketToken } from "../src/lib/ticketToken.js";
 process.env.JWT_SECRET = "test-only-secret-key-for-build-seven-tests";
+process.env.TICKET_SIGNING_SECRET =
+  "test-only-ticket-signing-secret-for-api-tests";
 
 async function withServer(options, run) {
   const db =
@@ -584,6 +587,80 @@ test("attendees can only see their own bookings", async () => {
     assert.equal(attendeeBBookings.length, 0);
   });
 });
+
+test("ticket tokens are returned only for the owner's paid bookings", async () => {
+  await withServer({}, async (baseUrl) => {
+    const { tier } = await createPublishedEvent(baseUrl);
+    const attendee = await signupUser(baseUrl);
+    const otherAttendee = await signupUser(
+      baseUrl,
+      "attendee",
+      "other-attendee@example.com",
+    );
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${attendee.token}`,
+    };
+
+    const bookingResponse = await fetch(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
+    });
+    assert.equal(bookingResponse.status, 201);
+    const { data: booking } = await bookingResponse.json();
+
+    const pendingResponse = await fetch(`${baseUrl}/api/bookings/mine`, {
+      headers,
+    });
+    const { data: pendingBookings } = await pendingResponse.json();
+    assert.equal(pendingBookings[0].status, "pending");
+    assert.equal("ticketToken" in pendingBookings[0], false);
+
+    const paymentResponse = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}/pay`,
+      { method: "POST", headers },
+    );
+    assert.equal(paymentResponse.status, 200);
+
+    const paidResponse = await fetch(`${baseUrl}/api/bookings/mine`, {
+      headers,
+    });
+    const { data: paidBookings } = await paidResponse.json();
+    const ticketToken = paidBookings[0].ticketToken;
+    assert.equal(paidBookings[0].status, "paid");
+    assert.equal(typeof ticketToken, "string");
+    assert.equal(
+      verifyTicketToken(ticketToken).reference,
+      booking.reference,
+    );
+
+    const otherBookingsResponse = await fetch(
+      `${baseUrl}/api/bookings/mine`,
+      {
+        headers: {
+          Authorization: `Bearer ${otherAttendee.token}`,
+        },
+      },
+    );
+    const { data: otherBookings } = await otherBookingsResponse.json();
+    assert.deepEqual(otherBookings, []);
+
+    const cancellationResponse = await fetch(
+      `${baseUrl}/api/bookings/${booking.reference}/cancel`,
+      { method: "POST", headers },
+    );
+    assert.equal(cancellationResponse.status, 200);
+
+    const cancelledResponse = await fetch(`${baseUrl}/api/bookings/mine`, {
+      headers,
+    });
+    const { data: cancelledBookings } = await cancelledResponse.json();
+    assert.equal(cancelledBookings[0].status, "cancelled");
+    assert.equal("ticketToken" in cancelledBookings[0], false);
+  });
+});
+
 test("creates a booking and successfully pays for it", async () => {
   await withServer({}, async (baseUrl) => {
     const { tier } = await createPublishedEvent(baseUrl);

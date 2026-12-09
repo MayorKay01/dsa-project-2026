@@ -224,6 +224,25 @@ a:focus-visible {
   margin-top: auto;
 }
 
+.ticket-card {
+  padding: 22px;
+  margin-bottom: 20px;
+  border: 1px solid #e2e5ee;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.ticket-qr {
+  margin-top: 20px;
+}
+
+.ticket-qr-image {
+  display: block;
+  width: min(220px, 100%);
+  height: auto;
+  image-rendering: pixelated;
+}
+
 .event-location {
   color: #626a7d;
 }

@@ -1,5 +1,6 @@
 import { listMyBookings, getCurrentUser } from "../api.js";
 import { clearSession, getToken } from "../session.js";
+import qrcode from "../vendor/qrcode.mjs";
 
 const loading = document.querySelector("#tickets-loading");
 const errorMessage = document.querySelector("#tickets-error");
@@ -43,6 +44,38 @@ function createTicket(booking) {
     const paragraph = document.createElement("p");
     paragraph.textContent = detail;
     article.append(paragraph);
+  }
+
+  if (booking.status === "paid") {
+    const qrContainer = document.createElement("div");
+    qrContainer.className = "ticket-qr";
+
+    if (typeof booking.ticketToken !== "string" || !booking.ticketToken) {
+      const message = document.createElement("p");
+      message.textContent =
+        "Ticket QR code is unavailable. Please refresh or contact support.";
+      qrContainer.append(message);
+    } else {
+      try {
+        const qr = qrcode(0, "M");
+        qr.addData(booking.ticketToken, "Byte");
+        qr.make();
+
+        const image = document.createElement("img");
+        image.className = "ticket-qr-image";
+        image.src = qr.createDataURL(4);
+        image.alt = `Check-in QR code for ${eventTitle}`;
+        qrContainer.append(image);
+      } catch (error) {
+        console.error("Failed to generate ticket QR code", error);
+        const message = document.createElement("p");
+        message.textContent =
+          "Ticket QR code could not be generated. Please contact support.";
+        qrContainer.append(message);
+      }
+    }
+
+    article.append(qrContainer);
   }
 
   return article;

@@ -95,6 +95,16 @@ test("GET / serves the public index.html file", async () => {
   });
 });
 
+test("serves browser ES modules with a JavaScript content type", async () => {
+  await withServer(createApp(), async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/js/vendor/qrcode.mjs`);
+
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /text\/javascript/);
+    assert.match(await response.text(), /export default qrcode/);
+  });
+});
+
 test("malformed JSON returns a JSON 400 response", async () => {
   await withServer(
     createApp({

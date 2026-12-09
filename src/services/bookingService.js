@@ -1,6 +1,7 @@
 import { calculateRefund } from "../domain/refundPolicy.js";
 import { createClock } from "../lib/clock.js";
 import { assertTransition } from "../domain/bookingStateMachine.js";
+import { signTicketToken } from "../lib/ticketToken.js";
 
 export function createBookingService(
   repository,
@@ -51,6 +52,9 @@ export function createBookingService(
                   startsAt: event.startsAt,
                 }
               : null,
+            ...(booking.status === "paid"
+              ? { ticketToken: signTicketToken(booking.reference) }
+              : {}),
           };
         }),
       );

@@ -106,6 +106,11 @@ The server supports:
 
 The server uses the `PORT` environment variable when provided. The default port is `3000`.
 
+Paid tickets include a signed QR token. Set `TICKET_SIGNING_SECRET` in the
+server process environment to a secret of at least 32 characters before
+displaying paid tickets. The application does not provide a fallback secret;
+never expose or commit this value.
+
 Example health check response:
 
 ```json

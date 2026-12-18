@@ -10,7 +10,9 @@ import {
   listMyWaitlistEntries,
 } from "../api.js";
 
-import { el, formatPrice, formatDate } from "../ui.js";
+import { el, formatPrice } from "../ui.js";
+import { renderEventHero, renderTierCards } from "../components/eventView.js";
+import { getToken } from "../session.js";
 
 const params = new URLSearchParams(window.location.search);
 const eventId = params.get("id");
@@ -19,9 +21,12 @@ const eventDetails = document.querySelector("#event-details");
 const bookingSection = document.querySelector("#booking-section");
 const bookingForm = document.querySelector("#booking-form");
 const ticketTier = document.querySelector("#ticket-tier");
+const tierCards = document.querySelector("#tier-cards");
 const quantityInput = document.querySelector("#quantity");
 const availabilityText = document.querySelector("#ticket-availability");
 const bookButton = document.querySelector("#book-button");
+const totalAmount = document.querySelector("#ev-total-amount");
+const loginNote = document.querySelector("#ev-login-note");
 const waitlistButton = document.querySelector("#waitlist-button");
 const waitlistMessage = document.querySelector("#waitlist-message");
 const waitlistOffersSection = document.querySelector("#waitlist-offers");
@@ -68,6 +73,7 @@ function updateAvailability() {
     availabilityText.textContent = "No ticket tier selected.";
     bookButton.disabled = true;
     waitlistButton.hidden = true;
+    totalAmount.textContent = "—";
     return;
   }
 
@@ -75,6 +81,10 @@ function updateAvailability() {
   const quantity = Number(quantityInput.value);
 
   availabilityText.textContent = `${available} ticket(s) available`;
+  totalAmount.textContent =
+    Number.isInteger(quantity) && quantity > 0
+      ? formatPrice(selectedTier.priceCents * quantity)
+      : "—";
 
   const validQuantity =
     Number.isInteger(quantity) && quantity >= 1 && quantity <= 10;
@@ -87,45 +97,42 @@ function updateAvailability() {
 
 function displayEvent(event) {
   eventDetails.replaceChildren();
-
-  eventDetails.append(
-    el("p", {
-      className: "eyebrow",
-      text: `${event.city} | ${event.venue}`,
-    }),
-    el("h1", {
-      text: event.title,
-    }),
-    el("p", {
-      text: event.description,
-    }),
-    el("p", {
-      text: formatDate(event.startsAt),
-    }),
-    el("p", {
-      text: `${getAvailableSeats(event)} tickets available in total`,
-    }),
-  );
+  renderEventHero(eventDetails, event);
 
   ticketTier.replaceChildren();
-
   for (const tier of event.tiers) {
     const available = tier.capacity - tier.sold;
-
     const option = el("option", {
       text:
         available === 0
           ? `${tier.name} - Sold out`
           : `${tier.name} - ${formatPrice(tier.priceCents)} (${available} available)`,
-      attributes: {
-        value: tier.id,
-      },
+      attributes: { value: tier.id },
     });
-
     ticketTier.append(option);
   }
 
+  renderTierCards(event);
+
+  for (const radio of tierCards.querySelectorAll(".ev-tier-input")) {
+    radio.addEventListener("change", () => {
+      ticketTier.value = radio.value;
+      updateAvailability();
+    });
+  }
+
   bookingSection.hidden = false;
+  const panelSkeleton = document.querySelector(".ev-panel-skel");
+  if (panelSkeleton) panelSkeleton.hidden = true;
+  if (!getToken()) {
+    loginNote.hidden = false;
+    loginNote.replaceChildren(
+      document.createTextNode("Log in to continue with your booking. "),
+      el("a", { text: "Log in", attributes: { href: "./login.html" } }),
+    );
+  } else {
+    loginNote.hidden = true;
+  }
   updateAvailability();
 }
 
@@ -199,8 +206,25 @@ bookingForm.addEventListener("submit", async (event) => {
   }
 });
 
-ticketTier.addEventListener("change", updateAvailability);
+ticketTier.addEventListener("change", () => {
+  const selectedRadio = [...tierCards.querySelectorAll(".ev-tier-input")].find(
+    (radio) => radio.value === ticketTier.value,
+  );
+  if (selectedRadio) selectedRadio.checked = true;
+  updateAvailability();
+});
 quantityInput.addEventListener("input", updateAvailability);
+
+bookingSection.querySelectorAll(".ev-step").forEach((button) => {
+  button.addEventListener("click", () => {
+    const step = Number(button.dataset.step);
+    const min = Number(quantityInput.min) || 1;
+    const max = Number(quantityInput.max) || 10;
+    const current = Number(quantityInput.value) || min;
+    quantityInput.value = String(Math.min(max, Math.max(min, current + step)));
+    quantityInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+});
 
 waitlistButton.addEventListener("click", async () => {
   waitlistMessage.textContent = "";

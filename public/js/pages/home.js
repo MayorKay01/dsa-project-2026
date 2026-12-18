@@ -29,9 +29,22 @@ function createEventCard(event) {
 
   const availableSeats = getAvailableSeats(event);
 
-  const card = el("article", {
-    className: "event-card",
-  });
+  const card = el("article", { className: "event-card" });
+
+  const visual = el("div", { className: "event-visual", attributes: { "aria-hidden": "true" } });
+  const visualLabel = el("span", { className: "event-visual-label", text: "EVENTHUB / LIVE" });
+  const visualMark = el("span", { className: "event-visual-mark", text: "✳" });
+  visual.append(visualLabel, visualMark);
+
+  const eventDate = new Date(event.startsAt);
+  const dateBadge = el("div", { className: "event-date-badge" });
+  dateBadge.append(
+    el("span", { className: "date-month", text: new Intl.DateTimeFormat("en-NG", { month: "short" }).format(eventDate) }),
+    el("span", { className: "date-day", text: new Intl.DateTimeFormat("en-NG", { day: "2-digit" }).format(eventDate) }),
+  );
+  visual.append(dateBadge);
+
+  const content = el("div", { className: "event-card-content" });
 
   const title = el("h3", {
     text: event.title,
@@ -43,7 +56,7 @@ function createEventCard(event) {
 
   const location = el("p", {
     className: "event-location",
-    text: `${event.venue}, ${event.city}`,
+    text: `${event.venue} · ${event.city}`,
   });
 
   const date = el("p", {
@@ -67,7 +80,7 @@ function createEventCard(event) {
     },
   });
 
-  card.append(
+  content.append(
     title,
     description,
     location,
@@ -76,6 +89,8 @@ function createEventCard(event) {
     availability,
     detailsLink,
   );
+
+  card.append(visual, content);
 
   return card;
 }

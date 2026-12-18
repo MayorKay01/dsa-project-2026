@@ -1,0 +1,1414 @@
+/* =========================================================
+   MayorSki Live: Event Details page
+   File: public/css/event-page.css
+
+   Load AFTER styles.css. Every rule is scoped under .event-page
+   (a class on <body> in event.html), so no other page is affected.
+   ========================================================= */
+
+/* ---------- 1. Brand tokens ---------- */
+.event-page {
+  /* Documented brand colours */
+  --mk-navy: #101827;
+  --mk-lavender: #b7a6ff;
+  --mk-gold: #e4b96a;
+  --mk-white: #f5f6fa;
+
+  /* Derived shades (my choices for a dark UI; edit freely) */
+  --mk-navy-deep: #0b111d;
+  --mk-surface: #162033;
+  --mk-surface-raised: #1d2940;
+  --mk-line: rgba(245, 246, 250, 0.12);
+  --mk-line-strong: rgba(245, 246, 250, 0.24);
+  --mk-text: var(--mk-white);
+  --mk-muted: #a8b0c5;
+  --mk-lavender-strong: #cbbfff;
+  --mk-danger: #ff9f98;
+
+  --mk-font-heading: Manrope, Inter, system-ui, sans-serif;
+  --mk-font-body: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  --mk-radius-sm: 10px;
+  --mk-radius: 16px;
+  --mk-radius-lg: 22px;
+  --mk-page-width: 1180px;
+
+  color-scheme: dark;
+  background: var(--mk-navy);
+  color: var(--mk-text);
+  font-family: var(--mk-font-body);
+}
+
+/* The [hidden] attribute must always win over display rules below */
+.event-page [hidden] {
+  display: none !important;
+}
+
+.event-page a:focus-visible,
+.event-page button:focus-visible,
+.event-page input:focus,
+.event-page select:focus {
+  outline: 3px solid var(--mk-lavender);
+  outline-offset: 2px;
+}
+
+.event-page .ev-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 2. Skip link ---------- */
+.event-page .ev-skip {
+  position: absolute;
+  top: -60px;
+  left: 12px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--mk-lavender);
+  color: var(--mk-navy);
+  font-weight: 700;
+}
+
+.event-page .ev-skip:focus {
+  top: 12px;
+}
+
+/* ---------- 3. Header ---------- */
+.event-page .ev-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--mk-line);
+  background: var(--mk-navy-deep);
+}
+
+.event-page .ev-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(var(--mk-page-width), 92%);
+  margin: 0 auto;
+  padding: 14px 0;
+}
+
+.event-page .ev-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mk-white);
+  font-family: var(--mk-font-heading);
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.event-page .ev-brand-mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.event-page .ev-brand-live {
+  color: var(--mk-gold);
+}
+
+.event-page .ev-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.event-page .ev-nav a {
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--mk-radius-sm);
+  color: var(--mk-muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.event-page .ev-nav a:hover {
+  background: var(--mk-surface);
+  color: var(--mk-white);
+}
+
+.event-page .ev-nav .ev-nav-cta {
+  border-color: var(--mk-line-strong);
+  color: var(--mk-white);
+}
+
+/* ---------- 4. Page layout ---------- */
+.event-page .ev-main {
+  flex: 1;
+  width: min(var(--mk-page-width), 92%);
+  margin: 0 auto;
+  padding: 28px 0 72px;
+}
+
+.event-page .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--mk-lavender);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.event-page .back-link:hover {
+  text-decoration: underline;
+}
+
+.event-page .ev-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  gap: 28px;
+  align-items: start;
+}
+
+.event-page .ev-primary {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.event-page .ev-secondary {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 20px;
+}
+
+/* If the event could not load, use the full width and hide the ticket column */
+.event-page .ev-layout:has(#event-error:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.event-page .ev-layout:has(#event-error:not([hidden])) .ev-secondary,
+.event-page .ev-layout:has(#event-error:not([hidden])) #event-details {
+  display: none;
+}
+
+/* ---------- 5. Cards ---------- */
+.event-page .ev-card {
+  margin: 0;
+  padding: 28px;
+  border: 1px solid var(--mk-line);
+  border-radius: var(--mk-radius-lg);
+  background: var(--mk-surface);
+}
+
+.event-page .ev-card h2 {
+  margin: 0 0 18px;
+  font-family: var(--mk-font-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- 6. Event details (content written by event.js) ---------- */
+.event-page #event-details .eyebrow {
+  display: inline-flex;
+  margin: 0 0 12px;
+  color: var(--mk-lavender);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.event-page #event-details h1 {
+  margin: 0 0 16px;
+  font-family: var(--mk-font-heading);
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.event-page #event-details p {
+  max-width: 62ch;
+  margin: 0 0 12px;
+  color: var(--mk-muted);
+}
+
+.event-page #event-details p:last-child {
+  margin-bottom: 0;
+}
+
+.event-page #event-details.ev-card {
+  overflow: hidden;
+  padding: 0;
+}
+
+.event-page .ev-event-hero {
+  display: grid;
+  grid-template-rows: minmax(230px, 340px) auto;
+}
+
+.event-page .ev-hero-visual {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  place-items: center;
+  background: #111a2a;
+  isolation: isolate;
+}
+
+.event-page .ev-hero-visual::after {
+  position: absolute;
+  z-index: 1;
+  inset: 35% 0 0;
+  background: linear-gradient(transparent, rgba(11, 17, 29, 0.58));
+  content: "";
+  pointer-events: none;
+}
+
+.event-page .ev-hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.event-page .ev-image-fallback {
+  background:
+    radial-gradient(ellipse at 70% 32%, rgba(228, 185, 106, 0.21), transparent 24%),
+    radial-gradient(ellipse at 28% 78%, rgba(183, 166, 255, 0.2), transparent 34%),
+    linear-gradient(135deg, #19243a, #101827 58%, #241f35);
+}
+
+.event-page .ev-visual-orbit {
+  display: none;
+  position: absolute;
+  width: min(70%, 460px);
+  aspect-ratio: 1.75;
+  border: 1px solid rgba(245, 246, 250, 0.2);
+  border-radius: 50%;
+  transform: rotate(-22deg);
+}
+
+.event-page .ev-visual-orbit-one {
+  left: 20%;
+  top: 14%;
+}
+
+.event-page .ev-visual-orbit-two {
+  left: 34%;
+  top: 28%;
+  border-color: rgba(228, 185, 106, 0.28);
+  transform: rotate(28deg);
+}
+
+.event-page .ev-visual-glow {
+  display: none;
+  position: absolute;
+  top: 18%;
+  left: 52%;
+  width: clamp(100px, 20vw, 210px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #f8dba3, #cf8d70 45%, #795c92 78%);
+  box-shadow: 0 0 90px rgba(228, 185, 106, 0.18);
+  filter: blur(1px);
+}
+
+.event-page .ev-image-fallback .ev-visual-orbit,
+.event-page .ev-image-fallback .ev-visual-glow,
+.event-page .ev-image-fallback .ev-visual-fallback-label {
+  z-index: 2;
+}
+
+.event-page .ev-image-fallback .ev-visual-orbit,
+.event-page .ev-image-fallback .ev-visual-glow {
+  display: block;
+}
+
+.event-page .ev-visual-fallback-label {
+  display: none;
+  position: absolute;
+  bottom: 20px;
+  left: 24px;
+  color: rgba(245, 246, 250, 0.72);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.event-page .ev-image-fallback .ev-visual-fallback-label {
+  display: block;
+}
+
+.event-page .ev-event-heading {
+  padding: 26px 30px 28px;
+  background: linear-gradient(120deg, rgba(183, 166, 255, 0.07), transparent 58%), var(--mk-surface);
+}
+
+.event-page .ev-event-heading .eyebrow {
+  margin: 0 0 10px;
+}
+
+.event-page .ev-event-heading h1 {
+  margin: 0;
+}
+
+.event-page .ev-event-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--mk-line);
+  border-bottom: 1px solid var(--mk-line);
+  background: rgba(11, 17, 29, 0.36);
+}
+
+.event-page .ev-fact {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 19px 22px;
+}
+
+.event-page .ev-fact + .ev-fact {
+  border-left: 1px solid var(--mk-line);
+}
+
+.event-page .ev-fact-label {
+  color: var(--mk-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.event-page .ev-fact-value {
+  color: var(--mk-white);
+  font-size: 0.92rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.event-page .ev-description-section {
+  padding: 25px 30px 30px;
+}
+
+.event-page .ev-description-section h2 {
+  margin: 0 0 10px;
+  font-family: var(--mk-font-heading);
+  font-size: 1.12rem;
+}
+
+.event-page #event-details .ev-event-description {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--mk-muted);
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+/* Loading skeleton */
+.event-page .ev-skeleton {
+  display: grid;
+  gap: 14px;
+}
+
+.event-page .ev-skel {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--mk-surface-raised) 0%,
+    #26354f 50%,
+    var(--mk-surface-raised) 100%
+  );
+  background-size: 200% 100%;
+  animation: ev-shimmer 1.4s ease-in-out infinite;
+}
+
+.event-page .ev-skel-chip {
+  width: 140px;
+  height: 16px;
+}
+
+.event-page .ev-skel-title {
+  width: 70%;
+  height: 44px;
+}
+
+.event-page .ev-skel-line {
+  width: 100%;
+  height: 14px;
+}
+
+.event-page .ev-skel-short {
+  width: 60%;
+}
+
+@keyframes ev-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---------- 7. Buttons (override the base .button look, scoped) ---------- */
+.event-page .button {
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: var(--mk-radius-sm);
+  font-family: var(--mk-font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.event-page .button:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.event-page .button:disabled {
+  opacity: 0.45;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.event-page .button-primary {
+  background: var(--mk-lavender);
+  color: var(--mk-navy);
+}
+
+.event-page .button-primary:hover:not(:disabled) {
+  background: var(--mk-lavender-strong);
+}
+
+.event-page .button-secondary {
+  border: 1px solid var(--mk-line-strong);
+  background: transparent;
+  color: var(--mk-white);
+}
+
+.event-page .button-danger {
+  border: 1px solid rgba(255, 159, 152, 0.5);
+  background: transparent;
+  color: var(--mk-danger);
+}
+
+.event-page .button-danger:hover:not(:disabled) {
+  background: rgba(255, 159, 152, 0.1);
+}
+
+/* ---------- 8. Ticket panel / booking form ---------- */
+.event-page #booking-form {
+  display: grid;
+  gap: 16px;
+}
+
+.event-page .form-group label {
+  color: var(--mk-white);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.event-page .ev-tier-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--mk-line);
+  border-radius: var(--mk-radius-sm);
+  background: rgba(11, 17, 29, 0.6);
+}
+
+.event-page .ev-tier-summary:empty {
+  display: none;
+}
+
+.event-page .ev-tier-price {
+  color: var(--mk-gold);
+  font-family: var(--mk-font-heading);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.event-page .ev-tier-stock {
+  color: var(--mk-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.event-page .ev-tier-stock.is-sold-out {
+  color: var(--mk-danger);
+}
+
+.event-page input,
+.event-page select {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--mk-line-strong);
+  border-radius: var(--mk-radius-sm);
+  background: var(--mk-navy);
+  color: var(--mk-white);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
+.event-page input:focus,
+.event-page select:focus {
+  border-color: var(--mk-lavender);
+}
+
+.event-page #ticket-availability {
+  margin: 0;
+  color: var(--mk-gold);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.event-page #ticket-availability:empty {
+  display: none;
+}
+
+.event-page .ev-ticket-panel .button {
+  width: 100%;
+}
+
+.event-page .ev-waitlist-button {
+  margin-top: 12px;
+}
+
+/* ---------- 9. Messages ---------- */
+.event-page .ev-message {
+  margin: 14px 0 0;
+  color: var(--mk-muted);
+  font-size: 0.9rem;
+}
+
+.event-page .ev-message:empty {
+  display: none;
+}
+
+.event-page .error-message {
+  margin: 14px 0 0;
+  color: var(--mk-danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.event-page #event-error {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 159, 152, 0.4);
+  border-radius: var(--mk-radius);
+  background: rgba(255, 159, 152, 0.08);
+  font-size: 1rem;
+}
+
+/* ---------- 10. Checkout ---------- */
+.event-page #booking-summary p {
+  display: block;
+  margin: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--mk-line);
+  color: var(--mk-muted);
+  font-size: 0.92rem;
+}
+
+.event-page .event-price {
+  color: var(--mk-gold);
+  font-family: var(--mk-font-heading);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.event-page #booking-summary .event-price {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.event-page #refund-preview {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-radius: var(--mk-radius-sm);
+  background: var(--mk-navy);
+  color: var(--mk-muted);
+  font-size: 0.88rem;
+}
+
+.event-page #refund-preview:empty {
+  display: none;
+}
+
+.event-page .notice {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(228, 185, 106, 0.4);
+  border-radius: var(--mk-radius-sm);
+  background: rgba(228, 185, 106, 0.1);
+  color: var(--mk-gold);
+  font-size: 0.85rem;
+}
+
+.event-page .payment-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.event-page .payment-actions .button {
+  width: 100%;
+}
+
+/* ---------- 11. Waitlist offers ---------- */
+.event-page .waitlist-offer {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--mk-line);
+  border-left: 4px solid var(--mk-lavender);
+  border-radius: 12px;
+  background: var(--mk-surface-raised);
+}
+
+.event-page .waitlist-offer p {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+}
+
+.event-page .waitlist-offer .button {
+  width: 100%;
+}
+
+/* ---------- 12. Footer ---------- */
+.event-page .ev-footer {
+  border-top: 1px solid var(--mk-line);
+  background: var(--mk-navy-deep);
+  color: var(--mk-muted);
+  font-size: 0.85rem;
+}
+
+.event-page .ev-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(var(--mk-page-width), 92%);
+  margin: 0 auto;
+  padding: 24px 0;
+}
+
+.event-page .ev-footer p {
+  margin: 0;
+}
+
+/* ---------- 13. Responsive ---------- */
+@media (max-width: 960px) {
+  .event-page .ev-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .event-page .ev-secondary {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .event-page .ev-main {
+    padding-top: 20px;
+  }
+
+  .event-page .ev-card {
+    padding: 20px;
+    border-radius: var(--mk-radius);
+  }
+
+  .event-page .ev-brand {
+    font-size: 1.05rem;
+  }
+
+  .event-page .ev-nav {
+    gap: 2px;
+  }
+
+  .event-page .ev-nav a {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+
+  .event-page .ev-footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .event-page .ev-event-hero {
+    grid-template-rows: minmax(185px, 250px) auto;
+  }
+
+  .event-page .ev-event-heading,
+  .event-page .ev-description-section {
+    padding: 22px 20px;
+  }
+
+  .event-page .ev-event-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .event-page .ev-fact {
+    grid-template-columns: minmax(100px, 0.7fr) minmax(0, 1.3fr);
+    align-items: baseline;
+    padding: 13px 20px;
+  }
+
+  .event-page .ev-fact + .ev-fact {
+    border-top: 1px solid var(--mk-line);
+    border-left: 0;
+  }
+}
+
+/* ---------- 14. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .event-page *,
+  .event-page *::before,
+  .event-page *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================================
+   STAGE 2: hero, event content, tier cards, booking panel
+   ========================================================= */
+
+/* ---------- S2.1 Brand mark (now an <img>) ---------- */
+.event-page .ev-brand-mark {
+  width: auto;
+  height: 28px;
+  max-width: 64px;
+  object-fit: contain;
+}
+
+/* ---------- S2.2 Details card becomes full-bleed ---------- */
+.event-page #event-details.ev-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ---------- S2.3 Skeletons ---------- */
+.event-page .ev-skeleton {
+  gap: 0;
+}
+
+.event-page .ev-skel-cover {
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  min-height: 200px;
+  border-radius: 0;
+}
+
+.event-page .ev-skel-body {
+  display: grid;
+  gap: 14px;
+  padding: 28px;
+}
+
+.event-page .ev-panel-skel {
+  display: grid;
+  gap: 14px;
+}
+
+.event-page .ev-skel-block {
+  width: 100%;
+  height: 76px;
+  border-radius: 14px;
+}
+
+/* Hide the panel skeleton as soon as a real panel is showing */
+.event-page
+  .ev-secondary:has(#booking-section:not([hidden]), #checkout-section:not([hidden]))
+  .ev-panel-skel {
+  display: none;
+}
+
+/* ---------- S2.4 Cover ---------- */
+.event-page .ev-cover {
+  position: relative;
+  aspect-ratio: 16 / 8;
+  min-height: 220px;
+  overflow: hidden;
+  background: var(--mk-navy-deep);
+}
+
+.event-page .ev-art {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 75% 25%, rgba(183, 166, 255, 0.26), transparent 60%),
+    radial-gradient(ellipse at 15% 95%, rgba(228, 185, 106, 0.14), transparent 55%),
+    var(--mk-surface-raised);
+}
+
+.event-page .ev-art-ring {
+  position: absolute;
+  border: 1px solid rgba(245, 246, 250, 0.14);
+  border-radius: 50%;
+}
+
+.event-page .ev-art-ring.r1 {
+  top: -30%;
+  right: -12%;
+  width: 70%;
+  aspect-ratio: 1;
+}
+
+.event-page .ev-art-ring.r2 {
+  top: -8%;
+  right: 2%;
+  width: 48%;
+  aspect-ratio: 1;
+  border-color: rgba(228, 185, 106, 0.3);
+}
+
+.event-page .ev-art-ring.r3 {
+  bottom: -70%;
+  left: -30%;
+  width: 90%;
+  aspect-ratio: 1;
+}
+
+.event-page .ev-art-city {
+  position: absolute;
+  left: 28px;
+  bottom: 22px;
+  color: rgba(245, 246, 250, 0.08);
+  font-family: var(--mk-font-heading);
+  font-size: clamp(2.4rem, 8vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.event-page .ev-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.event-page .ev-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(16, 24, 39, 0.8), rgba(16, 24, 39, 0) 55%);
+}
+
+.event-page .ev-cover-badges {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 100px);
+}
+
+.event-page .ev-chip {
+  padding: 6px 12px;
+  border: 1px solid var(--mk-line-strong);
+  border-radius: 999px;
+  background: rgba(16, 24, 39, 0.78);
+  color: var(--mk-white);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.event-page .ev-chip-category {
+  border-color: transparent;
+  background: var(--mk-lavender);
+  color: var(--mk-navy);
+}
+
+.event-page .ev-chip-fast {
+  border-color: transparent;
+  background: var(--mk-gold);
+  color: var(--mk-navy);
+}
+
+.event-page .ev-date-tile {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  width: 58px;
+  padding: 8px 0 9px;
+  border: 1px solid var(--mk-line-strong);
+  border-radius: 12px;
+  background: rgba(16, 24, 39, 0.85);
+  font-family: var(--mk-font-heading);
+  line-height: 1.1;
+}
+
+.event-page .ev-date-month {
+  color: var(--mk-gold);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.event-page .ev-date-day {
+  color: var(--mk-white);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+/* ---------- S2.5 Hero body ---------- */
+.event-page #event-details .ev-hero-body {
+  padding: 28px 28px 8px;
+}
+
+.event-page #event-details .ev-title {
+  max-width: 22ch;
+  margin: 0 0 22px;
+  font-size: clamp(1.9rem, 4.2vw, 2.85rem);
+}
+
+.event-page .ev-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--mk-line);
+  border-radius: 14px;
+  background: var(--mk-line);
+}
+
+.event-page .ev-fact {
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--mk-surface);
+}
+
+.event-page .ev-fact dt {
+  margin: 0 0 4px;
+  color: var(--mk-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.event-page .ev-fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--mk-white);
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.event-page .ev-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.event-page .ev-from {
+  display: grid;
+  gap: 2px;
+}
+
+.event-page .ev-from-label {
+  color: var(--mk-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.event-page .ev-from-value {
+  color: var(--mk-gold);
+  font-family: var(--mk-font-heading);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.event-page .ev-jump {
+  display: none;
+}
+
+/* ---------- S2.6 Description and information ---------- */
+.event-page .ev-content {
+  display: grid;
+  gap: 28px;
+  padding: 24px 28px 30px;
+}
+
+.event-page .ev-section + .ev-section {
+  padding-top: 24px;
+  border-top: 1px solid var(--mk-line);
+}
+
+.event-page #event-details .ev-section-title {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+}
+
+.event-page #event-details .ev-prose p {
+  max-width: 68ch;
+  margin: 0 0 14px;
+  color: #cdd3e3;
+  line-height: 1.75;
+}
+
+.event-page #event-details .ev-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.event-page #event-details .ev-prose .ev-muted {
+  color: var(--mk-muted);
+}
+
+.event-page .ev-info {
+  display: grid;
+  margin: 0;
+}
+
+.event-page .ev-info-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--mk-line);
+}
+
+.event-page .ev-info-row:last-child {
+  border-bottom: 0;
+}
+
+.event-page .ev-info-row dt {
+  color: var(--mk-muted);
+  font-size: 0.9rem;
+}
+
+.event-page .ev-info-row dd {
+  margin: 0;
+  color: var(--mk-white);
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ---------- S2.7 Tier cards ---------- */
+.event-page .ev-tier-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.event-page .ev-tier-fieldset legend {
+  margin-bottom: 12px;
+  padding: 0;
+  color: var(--mk-white);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.event-page .ev-tier-list {
+  display: grid;
+  gap: 10px;
+}
+
+.event-page .ev-tier-option {
+  position: relative;
+}
+
+/* The real radio sits invisibly over the card: full-size click target,
+   native keyboard support (arrow keys move between tiers). */
+.event-page .ev-tier-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.event-page .ev-tier {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--mk-line-strong);
+  border-radius: 14px;
+  background: var(--mk-navy);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.event-page .ev-tier-option:hover .ev-tier {
+  border-color: var(--mk-lavender);
+}
+
+.event-page .ev-tier-input:checked + .ev-tier {
+  border-color: var(--mk-lavender);
+  background: rgba(183, 166, 255, 0.09);
+  box-shadow: 0 0 0 1px var(--mk-lavender);
+}
+
+.event-page .ev-tier-input:focus-visible + .ev-tier {
+  outline: 3px solid var(--mk-lavender);
+  outline-offset: 3px;
+}
+
+.event-page .ev-tier-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.event-page .ev-tier-name {
+  color: var(--mk-white);
+  font-family: var(--mk-font-heading);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.event-page .ev-tier-price {
+  color: var(--mk-gold);
+  font-family: var(--mk-font-heading);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.event-page .ev-tier-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--mk-muted);
+  font-size: 0.82rem;
+}
+
+.event-page .ev-tier-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.event-page .ev-tier-low .ev-tier-badge {
+  background: rgba(228, 185, 106, 0.16);
+  color: var(--mk-gold);
+}
+
+.event-page .ev-tier-sold-out .ev-tier-badge {
+  background: var(--mk-line-strong);
+  color: var(--mk-white);
+}
+
+.event-page .ev-tier-sold-out .ev-tier-name,
+.event-page .ev-tier-sold-out .ev-tier-price {
+  opacity: 0.65;
+}
+
+.event-page .ev-meter {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--mk-line);
+}
+
+.event-page .ev-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mk-lavender);
+}
+
+.event-page .ev-tier-low .ev-meter-fill {
+  background: var(--mk-gold);
+}
+
+.event-page .ev-tier-sold-out .ev-meter-fill {
+  background: var(--mk-muted);
+}
+
+.event-page .ev-tier-empty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--mk-line-strong);
+  border-radius: 14px;
+  color: var(--mk-muted);
+  font-size: 0.9rem;
+}
+
+/* ---------- S2.8 Quantity stepper, total, login note ---------- */
+.event-page .ev-qty {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 8px;
+}
+
+.event-page .ev-qty input {
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.event-page .ev-qty input::-webkit-outer-spin-button,
+.event-page .ev-qty input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.event-page .ev-step {
+  min-height: 48px;
+  border: 1px solid var(--mk-line-strong);
+  border-radius: var(--mk-radius-sm);
+  background: var(--mk-navy);
+  color: var(--mk-white);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.event-page .ev-step:hover {
+  border-color: var(--mk-lavender);
+}
+
+.event-page .ev-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0 2px;
+  border-top: 1px solid var(--mk-line);
+  color: var(--mk-muted);
+  font-size: 0.9rem;
+}
+
+.event-page .ev-total-amount {
+  color: var(--mk-gold);
+  font-family: var(--mk-font-heading);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.event-page .ev-login-note {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(183, 166, 255, 0.4);
+  border-radius: var(--mk-radius-sm);
+  background: rgba(183, 166, 255, 0.09);
+  color: var(--mk-white);
+  font-size: 0.88rem;
+}
+
+.event-page .ev-login-note a {
+  color: var(--mk-lavender);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ---------- S2.9 Error state ---------- */
+.event-page .ev-error-actions {
+  display: none;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.event-page .ev-layout:has(#event-error:not([hidden])) .ev-error-actions {
+  display: flex;
+}
+
+.event-page #event-error {
+  padding: 28px;
+  font-size: 1.05rem;
+}
+
+.event-page #event-error::before {
+  content: "We can\2019 t show this event";
+  display: block;
+  margin-bottom: 6px;
+  color: var(--mk-white);
+  font-family: var(--mk-font-heading);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+/* ---------- S2.10 Responsive ---------- */
+@media (max-width: 960px) {
+  .event-page .ev-jump {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 560px) {
+  .event-page .ev-cover {
+    min-height: 200px;
+    aspect-ratio: 16 / 9;
+  }
+
+  .event-page #event-details .ev-hero-body {
+    padding: 20px 20px 6px;
+  }
+
+  .event-page .ev-content {
+    padding: 20px 20px 24px;
+  }
+
+  .event-page .ev-skel-body {
+    padding: 20px;
+  }
+
+  .event-page .ev-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .event-page .ev-date-tile {
+    top: 14px;
+    right: 14px;
+  }
+
+  .event-page .ev-cover-badges {
+    top: 14px;
+    left: 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  .event-page .ev-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,107 +3,235 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="View event details and book tickets." />
-    <title>Event Details | EventHub</title>
+    <meta name="theme-color" content="#101827" />
+    <meta
+      name="description"
+      content="View event details and book tickets on MayorSki Live."
+    />
+    <title>Event Details | MayorSki Live</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
     <link rel="stylesheet" href="./css/styles.css" />
+    <link rel="stylesheet" href="./css/event-page.css" />
     <script type="module" src="./js/pages/event.js"></script>
   </head>
 
-  <body>
-    <header class="site-header">
-      <a class="brand" href="./index.html">EventHub</a>
-      <nav aria-label="Main navigation">
-        <a href="./index.html">Browse Events</a>
-        <a href="./login.html">Log in / Sign up</a>
-      </nav>
+  <body class="event-page">
+    <a class="ev-skip" href="#main-content">Skip to main content</a>
+
+    <header class="ev-header">
+      <div class="ev-header-inner">
+        <a class="ev-brand" href="./index.html" aria-label="MayorSki Live home">
+          <img
+            class="ev-brand-mark"
+            src="./mayorski-infinity-symbol.svg"
+            alt=""
+          />
+          <span class="ev-brand-text"
+            >MayorSki <span class="ev-brand-live">Live</span></span
+          >
+        </a>
+
+        <nav class="ev-nav" aria-label="Main navigation">
+          <a href="./index.html">Explore</a>
+          <a href="./tickets.html">My Tickets</a>
+          <a class="ev-nav-cta" href="./login.html">Log in</a>
+        </nav>
+      </div>
     </header>
 
-    <main class="container">
-      <a class="back-link" href="./index.html">â† Back to events</a>
+    <main id="main-content" class="ev-main">
+      <a class="back-link" href="./index.html">&larr; Back to events</a>
 
-      <section id="event-details" class="event-details">
-        <p>Loading event details...</p>
-      </section>
+      <div class="ev-layout">
+        <div class="ev-primary">
+          <p id="event-error" class="error-message" role="alert" hidden></p>
 
-      <
-      <section id="booking-section" class="booking-section" hidden>
-        <h2>Book your tickets</h2>
-
-        <form id="booking-form">
-          <div class="form-group">
-            <label for="ticket-tier">Ticket type</label>
-            <select id="ticket-tier" name="tierId" required></select>
+          <div class="ev-error-actions">
+            <a class="button button-primary" href="">Try again</a>
+            <a class="button button-secondary" href="./index.html"
+              >Browse events</a
+            >
           </div>
 
-          <div class="form-group">
-            <label for="quantity">Quantity (1–10)</label>
-            <input
-              id="quantity"
-              name="quantity"
-              type="number"
-              min="1"
-              max="10"
-              value="1"
-              required
-            />
-          </div>
-
-          <p id="ticket-availability" aria-live="polite"></p>
-
-          <button id="book-button" type="submit" class="button button-primary">
-            Continue to checkout
-          </button>
-        </form>
-
-        <button
-          id="waitlist-button"
-          type="button"
-          class="button button-primary"
-          hidden
-        >
-          Join waitlist
-        </button>
-
-        <p id="waitlist-message" role="status" aria-live="polite"></p>
-        <p id="booking-error" class="error-message" role="alert" hidden></p>
-      </section>
-
-      <section id="checkout-section" class="checkout-section" hidden>
-        <h2>Checkout</h2>
-        <div id="booking-summary"></div>
-        <p id="refund-preview" aria-live="polite"></p>
-
-        <p class="notice">
-          This is a mock payment demonstration. Do not enter real card details.
-        </p>
-
-        <div class="payment-actions">
-          <button id="pay-success" class="button button-primary" type="button">
-            Pay now
-          </button>
-
-          <button
-            id="cancel-booking"
-            class="button button-danger"
-            type="button"
-          >
-            Cancel booking
-          </button>
+          <section id="event-details" class="event-details ev-card">
+            <div class="ev-skeleton" role="status">
+              <span class="ev-visually-hidden">Loading event details...</span>
+              <div class="ev-skel ev-skel-cover"></div>
+              <div class="ev-skel-body">
+                <div class="ev-skel ev-skel-chip"></div>
+                <div class="ev-skel ev-skel-title"></div>
+                <div class="ev-skel ev-skel-line"></div>
+                <div class="ev-skel ev-skel-line ev-skel-short"></div>
+              </div>
+            </div>
+          </section>
         </div>
 
-        <p id="payment-message" role="status" aria-live="polite"></p>
-      </section>
+        <aside class="ev-secondary" aria-label="Tickets and booking">
+          <div class="ev-card ev-panel-skel" aria-hidden="true">
+            <div class="ev-skel ev-skel-chip"></div>
+            <div class="ev-skel ev-skel-block"></div>
+            <div class="ev-skel ev-skel-block"></div>
+            <div class="ev-skel ev-skel-line"></div>
+          </div>
 
-      <section id="waitlist-offers" hidden>
-        <h2>Your waitlist offers</h2>
-        <div id="waitlist-offers-list"></div>
-      </section>
+          <section
+            id="booking-section"
+            class="booking-section ev-card ev-ticket-panel"
+            hidden
+          >
+            <h2>Book your tickets</h2>
 
-      <p id="event-error" class="error-message" role="alert" hidden></p>
+            <form id="booking-form">
+              <fieldset class="ev-tier-fieldset">
+                <legend>Select ticket type</legend>
+                <div id="tier-cards" class="ev-tier-list"></div>
+              </fieldset>
+
+              <!-- Native select stays as the source of truth for event.js.
+                   It is visually hidden because the tier cards replace it. -->
+              <div class="form-group ev-visually-hidden" aria-hidden="true">
+                <label for="ticket-tier">Ticket type</label>
+                <select
+                  id="ticket-tier"
+                  name="tierId"
+                  tabindex="-1"
+                  required
+                ></select>
+              </div>
+
+              <div class="form-group">
+                <label for="quantity">Quantity (1&ndash;10)</label>
+                <div class="ev-qty">
+                  <button
+                    type="button"
+                    class="ev-step"
+                    data-step="-1"
+                    aria-label="Decrease quantity"
+                  >
+                    &minus;
+                  </button>
+                  <input
+                    id="quantity"
+                    name="quantity"
+                    type="number"
+                    min="1"
+                    max="10"
+                    value="1"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="ev-step"
+                    data-step="1"
+                    aria-label="Increase quantity"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <p id="ticket-availability" aria-live="polite"></p>
+
+              <div class="ev-total">
+                <span>Estimated total</span>
+                <output
+                  id="ev-total-amount"
+                  class="ev-total-amount"
+                  for="quantity ticket-tier"
+                  >&mdash;</output
+                >
+              </div>
+
+              <p id="ev-login-note" class="ev-login-note" hidden></p>
+
+              <button
+                id="book-button"
+                type="submit"
+                class="button button-primary"
+              >
+                Continue to checkout
+              </button>
+            </form>
+
+            <button
+              id="waitlist-button"
+              type="button"
+              class="button button-primary ev-waitlist-button"
+              hidden
+            >
+              Join waitlist
+            </button>
+
+            <p
+              id="waitlist-message"
+              class="ev-message"
+              role="status"
+              aria-live="polite"
+            ></p>
+            <p id="booking-error" class="error-message" role="alert" hidden></p>
+          </section>
+
+          <section
+            id="checkout-section"
+            class="checkout-section ev-card"
+            hidden
+          >
+            <h2>Checkout</h2>
+            <div id="booking-summary"></div>
+            <p id="refund-preview" aria-live="polite"></p>
+
+            <p class="notice">
+              This is a mock payment demonstration. Do not enter real card
+              details.
+            </p>
+
+            <div class="payment-actions">
+              <button
+                id="pay-success"
+                class="button button-primary"
+                type="button"
+              >
+                Pay now
+              </button>
+
+              <button
+                id="cancel-booking"
+                class="button button-danger"
+                type="button"
+              >
+                Cancel booking
+              </button>
+            </div>
+
+            <p
+              id="payment-message"
+              class="ev-message"
+              role="status"
+              aria-live="polite"
+            ></p>
+          </section>
+
+          <section id="waitlist-offers" class="ev-card ev-offers" hidden>
+            <h2>Your waitlist offers</h2>
+            <div id="waitlist-offers-list"></div>
+          </section>
+        </aside>
+      </div>
     </main>
 
-    <footer class="site-footer">
-      <p>EventHub â€” Discover. Book. Experience.</p>
+    <footer class="ev-footer">
+      <div class="ev-footer-inner">
+        <p>MayorSki Live &mdash; Your world. Your events. Your moment.</p>
+        <p>&copy; 2026 MayorSki Live</p>
+      </div>
     </footer>
   </body>
 </html>

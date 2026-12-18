@@ -3,126 +3,73 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Browse events and book tickets with ease."
-    />
-    <title>EventHub | Discover Events</title>
+    <meta name="theme-color" content="#101014" />
+    <meta name="description" content="Find unforgettable experiences, discover events near you and book your tickets with EventHub." />
+    <title>EventHub | Discover your next experience</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./css/styles.css" />
     <script type="module" src="./js/pages/home.js"></script>
   </head>
-
-  <body>
+  <body class="homepage">
+    <div class="homepage-orbs" aria-hidden="true">
+      <span class="ambient-orb orb-sage"></span>
+      <span class="ambient-orb orb-violet"></span>
+      <span class="ambient-orb orb-gold"></span>
+      <span class="ambient-orb orb-coral"></span>
+      <span class="ambient-orb orb-mint"></span>
+    </div>
     <header class="site-header">
-      <a class="brand" href="./index.html">EventHub</a>
+      <a class="brand" href="./index.html" aria-label="EventHub home"><span class="brand-mark" aria-hidden="true">e</span>eventhub<span class="brand-period">.</span></a>
       <nav aria-label="Main navigation">
-        <a href="./index.html">Browse Events</a>
-        <a href="./login.html">Log in / Sign up</a>
+        <a class="nav-browse" href="#upcoming">Browse Events</a>
+        <a class="nav-login" href="./login.html">Log in <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
 
     <main class="container">
-      <section class="hero">
-        <p class="eyebrow">Discover something exciting</p>
-        <h1>Find your next event</h1>
-        <p>Explore events, compare ticket options and book your place.</p>
+      <section class="hero" aria-labelledby="hero-heading">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> GOOD TIMES, JUST AHEAD</p>
+          <h1 id="hero-heading">Make room for<br /><span>something unforgettable.</span></h1>
+          <p class="hero-description">The best nights don’t happen by chance. Find the events everyone will be talking about.</p>
+          <a class="button button-primary hero-cta" href="#upcoming">Explore events <span aria-hidden="true">↓</span></a>
+          <div class="hero-note"><span class="hero-note-line"></span> Your next great story starts here</div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+          <div class="art-sun"></div><div class="art-shape shape-one"></div><div class="art-shape shape-two"></div>
+          <div class="art-caption"><span>LIVE A LITTLE</span><span class="caption-star">✳</span></div>
+          <div class="art-index">01 <span>/</span> 04</div>
+        </div>
       </section>
 
       <section class="filters-section" aria-labelledby="filters-heading">
-        <h2 id="filters-heading">Find events</h2>
-
+        <div class="filter-title"><span class="filter-icon" aria-hidden="true">⌕</span><h2 id="filters-heading">Find your kind of thing</h2></div>
         <form id="filters-form" class="filters">
-          <div class="form-group">
-            <label for="search">Search title or venue</label>
-            <input
-              id="search"
-              name="search"
-              type="search"
-              placeholder="Search events..."
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="city">City</label>
-            <select id="city" name="city">
-              <option value="">All cities</option>
-              <option value="Lagos">Lagos</option>
-              <option value="Abuja">Abuja</option>
-              <option value="Ibadan">Ibadan</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="max-price">Maximum ticket price (â‚¦)</label>
-            <input
-              id="max-price"
-              name="maxPrice"
-              type="number"
-              min="0"
-              placeholder="e.g. 5000"
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="from-date">From date</label>
-            <input id="from-date" name="fromDate" type="date" />
-          </div>
-
-          <div class="form-group">
-            <label for="to-date">To date</label>
-            <input id="to-date" name="toDate" type="date" />
-          </div>
-
-          <div class="form-group">
-            <label for="sort-by">Sort events</label>
-            <select id="sort-by" name="sortBy">
-              <option value="">Default order</option>
-              <option value="date">Soonest date</option>
-              <option value="price">Cheapest tickets</option>
-              <option value="availability">Most available tickets</option>
-            </select>
-          </div>
-
-          <div class="form-group checkbox-group">
-            <input id="only-available" name="onlyAvailable" type="checkbox" />
-            <label for="only-available">Show available events only</label>
-          </div>
-
-          <div class="filter-actions">
-            <button type="submit" class="button button-primary">
-              Apply filters
-            </button>
-            <button
-              type="reset"
-              id="reset-filters"
-              class="button button-secondary"
-            >
-              Clear filters
-            </button>
-          </div>
+          <div class="form-group search-group"><label for="search">Search</label><input id="search" name="search" type="search" placeholder="Event, artist, venue..." /></div>
+          <div class="form-group"><label for="city">Location</label><select id="city" name="city"><option value="">Everywhere</option><option value="Lagos">Lagos</option><option value="Abuja">Abuja</option><option value="Ibadan">Ibadan</option></select></div>
+          <div class="form-group"><label for="max-price">Max price (₦)</label><input id="max-price" name="maxPrice" type="number" min="0" placeholder="Any price" /></div>
+          <details class="more-filters"><summary>More filters <span aria-hidden="true">＋</span></summary>
+            <div class="more-filter-fields">
+              <div class="form-group"><label for="from-date">From date</label><input id="from-date" name="fromDate" type="date" /></div>
+              <div class="form-group"><label for="to-date">To date</label><input id="to-date" name="toDate" type="date" /></div>
+              <div class="form-group"><label for="sort-by">Sort events</label><select id="sort-by" name="sortBy"><option value="">Default order</option><option value="date">Soonest date</option><option value="price">Cheapest tickets</option><option value="availability">Most available tickets</option></select></div>
+              <div class="form-group checkbox-group"><input id="only-available" name="onlyAvailable" type="checkbox" /><label for="only-available">Show available events only</label></div>
+            </div>
+          </details>
+          <div class="filter-actions"><button type="submit" class="button button-primary">Search events <span aria-hidden="true">↗</span></button><button type="reset" id="reset-filters" class="button button-secondary">Clear</button></div>
         </form>
       </section>
 
-      <section class="events-section" aria-labelledby="events-heading">
-        <div class="section-heading">
-          <h2 id="events-heading">Upcoming events</h2>
-          <p id="results-count" aria-live="polite"></p>
-        </div>
-
-        <div id="events-list" class="events-grid">
-          <p>Loading events...</p>
-        </div>
-
-        <p id="empty-message" class="empty-message" hidden>
-          No events match your search. Try changing your filters.
-        </p>
-
+      <section id="upcoming" class="events-section" aria-labelledby="events-heading">
+        <div class="section-heading"><div><p class="section-kicker">MAKE IT A DATE</p><h2 id="events-heading">Coming up</h2></div><p id="results-count" aria-live="polite"></p></div>
+        <div id="events-list" class="events-grid"><p>Loading events...</p></div>
+        <p id="empty-message" class="empty-message" hidden>No events match your search. Try changing your filters.</p>
         <p id="error-message" class="error-message" role="alert" hidden></p>
       </section>
     </main>
-
-    <footer class="site-footer">
-      <p>EventHub â€” Discover. Book. Experience.</p>
-    </footer>
+    <footer class="site-footer"><a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true">e</span>eventhub<span class="brand-period">.</span></a><p>Find your people. Feel the moment.</p><span>© 2026 EventHub</span></footer>
   </body>
 </html>

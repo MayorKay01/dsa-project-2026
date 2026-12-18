@@ -1,32 +1,75 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Tickets | EventHub</title>
-  <link rel="stylesheet" href="./css/styles.css">
-  <script type="module" src="./js/pages/tickets.js"></script>
-</head>
-<body>
-  <header class="site-header">
-    <a class="logo" href="./index.html">EventHub</a>
-    <nav>
-      <a href="./index.html">Browse Events</a>
-      <a href="./tickets.html">My Tickets</a>
-      <button id="logout-button" type="button">Log out</button>
-    </nav>
-  </header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101827" />
+    <meta name="description" content="View your MayorSki Live bookings and tickets." />
+    <title>My Tickets | MayorSki Live</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+    <link rel="stylesheet" href="./css/tickets-page.css" />
+    <script type="module" src="./js/pages/tickets.js"></script>
+  </head>
+  <body class="tickets-page">
+    <a class="tickets-skip" href="#main-content">Skip to main content</a>
+    <div class="tickets-glow tickets-glow-lavender" aria-hidden="true"></div>
+    <div class="tickets-glow tickets-glow-gold" aria-hidden="true"></div>
 
-  <main class="page-container">
-    <section class="page-heading">
-      <h1>My Tickets</h1>
-      <p>View your bookings and payment status.</p>
-    </section>
+    <header class="tickets-header">
+      <div class="tickets-header-inner">
+        <a class="tickets-brand" href="./index.html" aria-label="MayorSki Live home">
+          <img src="./mayorski-infinity-symbol.svg" alt="" />
+          <span>MayorSki <strong>Live</strong></span>
+        </a>
+        <nav class="tickets-nav" aria-label="Main navigation">
+          <a href="./index.html#upcoming">Browse Events</a>
+          <a class="tickets-nav-current" href="./tickets.html" aria-current="page">My Tickets</a>
+          <button id="logout-button" type="button">Log out <span aria-hidden="true">↗</span></button>
+        </nav>
+      </div>
+    </header>
 
-    <p id="tickets-loading">Loading your tickets...</p>
-    <p id="tickets-error" role="alert" hidden></p>
-    <p id="tickets-empty" hidden>You haven't booked any tickets yet.</p>
-    <section id="tickets-list" aria-live="polite"></section>
-  </main>
-</body>
+    <main id="main-content" class="tickets-main">
+      <section class="tickets-intro" aria-labelledby="tickets-heading">
+        <p class="tickets-eyebrow"><span aria-hidden="true"></span> YOUR LIVE MOMENTS</p>
+        <h1 id="tickets-heading">My <span>Tickets</span></h1>
+        <p class="tickets-lede">Every plan worth looking forward to, all in one place.</p>
+      </section>
+
+      <div class="tickets-content">
+        <p id="tickets-loading" class="tickets-loading" role="status">
+          <span class="loading-mark" aria-hidden="true"></span>
+          Gathering your tickets...
+        </p>
+        <p id="tickets-error" class="tickets-error" role="alert" hidden></p>
+
+        <section id="tickets-empty" class="tickets-empty" aria-labelledby="empty-heading" hidden>
+          <div class="empty-art" aria-hidden="true">
+            <span class="empty-orbit empty-orbit-one"></span>
+            <span class="empty-orbit empty-orbit-two"></span>
+            <span class="empty-spark empty-spark-one">✦</span>
+            <span class="empty-spark empty-spark-two">✧</span>
+            <span class="empty-ticket"><span></span><span></span><span></span></span>
+          </div>
+          <p class="empty-kicker">A little room for what’s next</p>
+          <h2 id="empty-heading">Your next experience<br />starts here.</h2>
+          <p class="empty-copy">Once you book, your event details and tickets will be waiting for you here.</p>
+          <a class="tickets-browse-button" href="./index.html#upcoming">Browse events <span aria-hidden="true">↗</span></a>
+        </section>
+
+        <section id="tickets-list" class="tickets-list" aria-label="Your bookings" aria-live="polite"></section>
+      </div>
+    </main>
+
+    <footer class="tickets-footer">
+      <a href="./index.html" aria-label="MayorSki Live home">MayorSki <strong>Live</strong></a>
+      <span>Make room for something unforgettable.</span>
+    </footer>
+  </body>
 </html>

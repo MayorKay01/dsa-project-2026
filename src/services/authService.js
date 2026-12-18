@@ -1,5 +1,5 @@
 import { hashPassword, verifyPassword } from "../lib/password.js";
-import { signToken } from "../lib/token.js";
+import { assertTokenConfiguration, signToken } from "../lib/token.js";
 import { DomainError } from "../domain/errors.js";
 
 const SIGNUP_ROLES = ["attendee", "organizer"];
@@ -50,6 +50,7 @@ export function createAuthService(repository) {
     async signup({ name, email, password, role = "attendee" } = {}) {
       const normalizedEmail = normalizeAccountEmail(email);
       validateAccountPassword(password);
+      assertTokenConfiguration();
 
       if (!SIGNUP_ROLES.includes(role)) {
         throw new DomainError("VALIDATION", "Invalid account role");

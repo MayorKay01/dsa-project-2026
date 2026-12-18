@@ -12,6 +12,14 @@ import { createCheckInService } from "./services/checkinService.js";
 import { createMaintenanceJob } from "./jobs/maintenance.js";
 import { createClock } from "./lib/clock.js";
 import { createMockPaymentGateway } from "./lib/mockPaymentGateway.js";
+import { assertTokenConfiguration } from "./lib/token.js";
+
+try {
+  assertTokenConfiguration();
+} catch (error) {
+  console.error(`Server configuration error: ${error.message}`);
+  process.exit(1);
+}
 
 const clock = createClock();
 

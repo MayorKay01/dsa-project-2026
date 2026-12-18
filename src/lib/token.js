@@ -14,6 +14,10 @@ function getSecret() {
   return secret;
 }
 
+export function assertTokenConfiguration() {
+  getSecret();
+}
+
 function encode(value) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }

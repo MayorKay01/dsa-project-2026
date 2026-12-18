@@ -18,10 +18,20 @@ async function request(path, options = {}, authenticated = false) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(path, {
-    ...options,
-    headers,
-  });
+  let response;
+  try {
+    response = await fetch(path, {
+      ...options,
+      headers,
+    });
+  } catch (cause) {
+    const error = new Error(
+      "Unable to connect. Check your connection and try again.",
+      { cause },
+    );
+    error.code = "NETWORK_ERROR";
+    throw error;
+  }
 
   const result = await response.json().catch(() => ({}));
 

@@ -12,7 +12,7 @@
     <script type="module" src="./js/pages/login.js"></script>
   </head>
 
-  <body>
+  <body class="account-page">
     <header class="site-header">
       <a class="brand" href="./index.html">EventHub</a>
       <nav aria-label="Main navigation">
@@ -20,22 +20,25 @@
       </nav>
     </header>
 
-    <main class="container">
-      <section class="filters-section">
-        <h1>Welcome to EventHub</h1>
-        <p>Sign in to your account or create a new one.</p>
+    <main class="container account-container">
+      <section class="filters-section account-panel" aria-labelledby="account-heading">
+        <div class="account-intro">
+          <p class="account-kicker">YOUR NEXT GREAT EXPERIENCE</p>
+          <h1 id="account-heading">Welcome to EventHub</h1>
+          <p>Sign in or create an account to get started.</p>
+        </div>
 
-        <div class="filter-actions">
-          <button id="show-login" class="button button-primary" type="button">
+        <div class="auth-tabs" role="tablist" aria-label="Choose account action">
+          <button id="show-login" class="button button-primary" type="button" role="tab" aria-selected="true" aria-controls="login-form">
             Log in
           </button>
-          <button id="show-signup" class="button button-secondary" type="button">
+          <button id="show-signup" class="button button-secondary" type="button" role="tab" aria-selected="false" aria-controls="signup-form" tabindex="-1">
             Sign up
           </button>
         </div>
 
-        <form id="login-form">
-          <h2>Log in</h2>
+        <form id="login-form" class="auth-form" role="tabpanel" aria-labelledby="show-login">
+          <h2>Log in to your account</h2>
 
           <div class="form-group">
             <label for="login-email">Email</label>
@@ -50,23 +53,29 @@
 
           <div class="form-group">
             <label for="login-password">Password</label>
-            <input
-              id="login-password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-            />
+            <div class="password-field">
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+              />
+              <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="login-password">
+                <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 3 18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.2 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.5 0 2.8-.4 4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+              </button>
+            </div>
           </div>
 
-          <button id="login-button" class="button button-primary" type="submit">
-            Log in
+          <button id="login-button" class="button button-primary auth-submit" type="submit">
+            Continue <span aria-hidden="true">→</span>
           </button>
           <p id="login-error" class="error-message" role="alert" hidden></p>
         </form>
 
-        <form id="signup-form" hidden>
-          <h2>Create account</h2>
+        <form id="signup-form" class="auth-form" role="tabpanel" aria-labelledby="show-signup" hidden>
+          <h2>Create your account</h2>
 
           <div class="form-group">
             <label for="signup-name">Full name</label>
@@ -92,14 +101,40 @@
 
           <div class="form-group">
             <label for="signup-password">Password (at least 8 characters)</label>
-            <input
-              id="signup-password"
-              name="password"
-              type="password"
-              minlength="8"
-              autocomplete="new-password"
-              required
-            />
+            <div class="password-field">
+              <input
+                id="signup-password"
+                name="password"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                required
+              />
+              <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="signup-password">
+                <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 3 18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.2 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.5 0 2.8-.4 4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-confirm-password">Confirm password</label>
+            <div class="password-field">
+              <input
+                id="signup-confirm-password"
+                name="confirmPassword"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                aria-describedby="confirm-password-error"
+                required
+              />
+              <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="signup-confirm-password">
+                <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 3 18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.2 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.5 0 2.8-.4 4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+              </button>
+            </div>
+            <p id="confirm-password-error" class="error-message" role="alert" hidden>Passwords do not match.</p>
           </div>
 
           <div class="form-group">
@@ -110,8 +145,8 @@
             </select>
           </div>
 
-          <button id="signup-button" class="button button-primary" type="submit">
-            Create account
+          <button id="signup-button" class="button button-primary auth-submit" type="submit">
+            Create account <span aria-hidden="true">→</span>
           </button>
           <p id="signup-error" class="error-message" role="alert" hidden></p>
         </form>

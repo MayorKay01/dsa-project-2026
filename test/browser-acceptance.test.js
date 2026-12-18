@@ -481,11 +481,42 @@ test("browser acceptance: organizer publishes, attendee buys and opens QR, staff
       "document.readyState === 'complete' && document.querySelector('#show-signup') !== null",
       "login page scripts",
     );
+    assert.equal(await browser.evaluate(`(() => {
+      const input = document.querySelector('#login-password');
+      const toggle = document.querySelector('[aria-controls="login-password"]');
+      toggle.click(); const visible = input.type === 'text';
+      toggle.click(); return visible && input.type === 'password';
+    })()`), true, "login password visibility toggles both ways");
     await browser.evaluate("document.querySelector('#show-signup').click()");
     await browser.waitFor(
       "!document.querySelector('#signup-form').hidden",
       "organizer signup form",
     );
+    assert.equal(await browser.evaluate(`(() => {
+      const password = document.querySelector('#signup-password');
+      const toggle = document.querySelector('[aria-controls="signup-password"]');
+      toggle.click(); const visible = password.type === 'text'; toggle.click();
+      const confirm = document.querySelector('#signup-confirm-password');
+      const confirmToggle = document.querySelector('[aria-controls="signup-confirm-password"]');
+      confirmToggle.click(); const confirmVisible = confirm.type === 'text'; confirmToggle.click();
+      return visible && password.type === 'password' && confirmVisible && confirm.type === 'password';
+    })()`), true, "signup and confirmation password visibility toggle both ways");
+    await browser.evaluate(fieldExpression("#signup-form [name=password]", "organizer-password-123"));
+    await browser.evaluate(fieldExpression("#signup-form [name=confirmPassword]", "mismatched-password"));
+    assert.equal(await browser.evaluate(`(() => {
+      const confirm = document.querySelector('#signup-confirm-password');
+      return !document.querySelector('#confirm-password-error').hidden && !confirm.validity.valid;
+    })()`), true, "mismatched password is shown inline and blocks the form");
+    await browser.evaluate(fieldExpression("#signup-form [name=confirmPassword]", "organizer-password-123"));
+    assert.equal(await browser.evaluate(`document.querySelector('#confirm-password-error').hidden && document.querySelector('#signup-confirm-password').validity.valid`), true, "matching password clears the inline error");
+    await browser.evaluate(`(() => {
+      const originalFetch = window.fetch.bind(window);
+      window.__originalFetch = originalFetch;
+      window.fetch = (input, init = {}) => {
+        if (String(input).includes('/api/auth/signup')) sessionStorage.setItem('__signupBody', init.body);
+        return originalFetch(input, init);
+      };
+    })()`);
     await browser.evaluate(fieldExpression("#signup-form [name=name]", "Test Organizer"));
     await browser.evaluate(fieldExpression("#signup-form [name=email]", organizerEmail));
     await browser.evaluate(fieldExpression("#signup-form [name=password]", "organizer-password-123"));
@@ -495,6 +526,12 @@ test("browser acceptance: organizer publishes, attendee buys and opens QR, staff
       "location.pathname.endsWith('/organizer.html') && document.querySelector('#organizer-loading')?.hidden",
       "organizer dashboard after registration",
     );
+    assert.deepEqual(await browser.evaluate("JSON.parse(sessionStorage.getItem('__signupBody'))"), {
+      name: "Test Organizer",
+      email: organizerEmail,
+      password: "organizer-password-123",
+      role: "organizer",
+    }, "confirmation password is not sent in the signup API payload");
 
     const eventTitle = `Browser Acceptance ${Date.now()}`;
     const startsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
@@ -545,6 +582,68 @@ test("browser acceptance: organizer publishes, attendee buys and opens QR, staff
       "location.pathname.endsWith('/login.html') && document.readyState === 'complete' && document.querySelector('#show-signup') !== null",
       "organizer logout and login page scripts",
     );
+
+    await browser.evaluate("document.querySelector('#show-signup').click()");
+    await browser.waitFor("!document.querySelector('#signup-form').hidden", "signup form for auth error checks");
+    await browser.evaluate(fieldExpression("#signup-form [name=name]", "Duplicate Organizer"));
+    await browser.evaluate(fieldExpression("#signup-form [name=email]", organizerEmail));
+    await browser.evaluate(fieldExpression("#signup-form [name=password]", "organizer-password-123"));
+    await browser.evaluate(fieldExpression("#signup-form [name=confirmPassword]", "organizer-password-123"));
+    await browser.evaluate(fieldExpression("#signup-form [name=role]", "organizer"));
+    await browser.evaluate("document.querySelector('#signup-form').requestSubmit()");
+    await browser.waitFor(
+      "document.querySelector('#signup-error').textContent.includes('already registered')",
+      "duplicate email guidance",
+    );
+
+    await browser.evaluate(fieldExpression("#signup-form [name=password]", "short"));
+    await browser.evaluate(fieldExpression("#signup-form [name=confirmPassword]", "short"));
+    assert.equal(await browser.evaluate("document.querySelector('#signup-password').minLength === 8"), true, "registration keeps the eight-character minimum");
+
+    await browser.evaluate(fieldExpression("#signup-form [name=password]", "a".repeat(1025)));
+    await browser.evaluate(fieldExpression("#signup-form [name=confirmPassword]", "a".repeat(1025)));
+    await browser.evaluate("document.querySelector('#signup-form').requestSubmit()");
+    await browser.waitFor(
+      "document.querySelector('#signup-error').textContent.includes('between 8 and 1,024 characters')",
+      "password validation guidance",
+    );
+
+    await browser.evaluate(fieldExpression("#signup-form [name=password]", "organizer-password-123"));
+    await browser.evaluate(fieldExpression("#signup-form [name=confirmPassword]", "organizer-password-123"));
+    await browser.evaluate(`(() => {
+      window.__realFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => String(input).includes('/api/auth/signup')
+        ? Promise.reject(new TypeError('simulated offline'))
+        : window.__realFetch(input, init);
+    })()`);
+    await browser.evaluate("document.querySelector('#signup-form').requestSubmit()");
+    await browser.waitFor(
+      "document.querySelector('#signup-error').textContent.includes('Unable to connect')",
+      "network failure guidance",
+    );
+
+    await browser.evaluate(`(() => {
+      window.fetch = (input, init) => String(input).includes('/api/auth/signup')
+        ? Promise.resolve(new Response(JSON.stringify({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected server error occurred' } }), { status: 500, headers: { 'Content-Type': 'application/json' } }))
+        : window.__realFetch(input, init);
+    })()`);
+    await browser.evaluate("document.querySelector('#signup-form').requestSubmit()");
+    await browser.waitFor(
+      "document.querySelector('#signup-error').textContent.includes('try again later') && !document.querySelector('#signup-error').textContent.includes('server error')",
+      "safe unexpected server error guidance",
+    );
+    await browser.evaluate("window.fetch = window.__realFetch");
+
+    await browser.evaluate("document.querySelector('#show-login').click()");
+    await browser.evaluate(fieldExpression("#login-form [name=email]", organizerEmail));
+    await browser.evaluate(fieldExpression("#login-form [name=password]", "organizer-password-123"));
+    await browser.evaluate("document.querySelector('#login-form').requestSubmit()");
+    await browser.waitFor("location.pathname.endsWith('/organizer.html')", "existing organizer login");
+    await browser.evaluate("document.querySelector('#logout-button').click()");
+    await browser.waitFor("localStorage.getItem('event_ticketing_token') === null", "existing organizer logout clears the session");
+    await browser.navigate(`${baseUrl}/login.html`);
+    await browser.waitFor("document.readyState === 'complete' && location.pathname.endsWith('/login.html') && document.querySelector('#show-signup') !== null", "login page after login verification");
+
     const attendeeEmail = `attendee-${Date.now()}@example.com`;
     await browser.evaluate("document.querySelector('#show-signup').click()");
     await browser.waitFor(
@@ -554,9 +653,21 @@ test("browser acceptance: organizer publishes, attendee buys and opens QR, staff
     await browser.evaluate(fieldExpression("#signup-form [name=name]", "Test Attendee"));
     await browser.evaluate(fieldExpression("#signup-form [name=email]", attendeeEmail));
     await browser.evaluate(fieldExpression("#signup-form [name=password]", "attendee-password-123"));
+    await browser.evaluate(fieldExpression("#signup-form [name=confirmPassword]", "attendee-password-123"));
     await browser.evaluate(fieldExpression("#signup-form [name=role]", "attendee"));
     await browser.evaluate("document.querySelector('#signup-form').requestSubmit()");
     await browser.waitFor("location.pathname.endsWith('/tickets.html')", "attendee registration");
+
+    await browser.navigate(`${baseUrl}/tickets.html`);
+    await browser.waitFor(
+      "document.readyState === 'complete' && !document.querySelector('#tickets-empty').hidden",
+      "designed empty tickets state",
+    );
+    await browser.evaluate("document.querySelector('.tickets-browse-button').click()");
+    await browser.waitFor(
+      "location.pathname.endsWith('/index.html') && location.hash === '#upcoming'",
+      "browse events link from empty tickets state",
+    );
 
     await browser.navigate(`${baseUrl}/event.html?id=${encodeURIComponent(event.id)}`);
     await browser.waitFor(
@@ -588,6 +699,33 @@ test("browser acceptance: organizer publishes, attendee buys and opens QR, staff
       "paid ticket QR image",
     );
     assert.equal(qr, true);
+
+    await browser.send("Emulation.setDeviceMetricsOverride", {
+      width: 1280, height: 900, deviceScaleFactor: 1, mobile: false,
+    });
+    assert.equal(
+      await browser.evaluate("getComputedStyle(document.querySelector('#tickets-list')).gridTemplateColumns.split(' ').length === 2"),
+      true,
+      "ticket cards use a two-column layout on desktop",
+    );
+    await browser.send("Emulation.setDeviceMetricsOverride", {
+      width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+    });
+    assert.equal(
+      await browser.evaluate("getComputedStyle(document.querySelector('#tickets-list')).gridTemplateColumns.split(' ').length === 1"),
+      true,
+      "ticket cards use a single column on mobile",
+    );
+    await browser.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
+    assert.equal(
+      await browser.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches && parseFloat(getComputedStyle(document.querySelector('.ticket-card')).animationDuration) < 0.001"),
+      true,
+      "ticket animations respect reduced motion",
+    );
+    await browser.send("Emulation.setEmulatedMedia", { features: [] });
+    await browser.send("Emulation.clearDeviceMetricsOverride");
 
     await browser.evaluate("document.querySelector('#logout-button').click()");
     await browser.waitFor(

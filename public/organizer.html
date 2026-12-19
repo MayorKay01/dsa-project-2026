@@ -1,97 +1,261 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/mayorski-infinity-symbol.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101827" />
     <meta name="description" content="Create and manage your MayorSki Live events." />
     <title>Organizer Dashboard | MayorSki Live</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="./css/styles.css" />
-    <link rel="stylesheet" href="./css/organizer-page.css" />
-    <script type="module" src="./js/pages/organizer.js"></script>
+    <!-- Keep your existing shared stylesheet link(s) here, before the page stylesheet -->
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/organizer-page.css" />
   </head>
-  <body class="organizer-page">
-    <a class="organizer-skip" href="#main-content">Skip to main content</a>
-    <div class="organizer-glow organizer-glow-lavender" aria-hidden="true"></div>
-    <div class="organizer-glow organizer-glow-gold" aria-hidden="true"></div>
+  <body class="org-page">
+    <a class="sr-only skip-link" href="#main-content">Skip to main content</a>
+    <div class="ambient" aria-hidden="true">
+      <span class="glow glow--lav"></span><span class="glow glow--gold"></span>
+    </div>
 
-    <header class="organizer-header">
-      <div class="organizer-header-inner">
-        <a class="organizer-brand" href="./index.html" aria-label="MayorSki Live home">
-          <img src="./mayorski-infinity-symbol.svg" alt="" />
-          <span>MayorSki <strong>Live</strong></span>
-        </a>
-        <nav class="organizer-nav" aria-label="Main navigation">
-          <a href="./index.html#upcoming">Browse events</a>
-          <a href="./tickets.html">My tickets</a>
-          <a class="organizer-nav-current" href="./organizer.html" aria-current="page">Dashboard</a>
-          <button id="logout-button" type="button">Log out <span aria-hidden="true">↗</span></button>
-        </nav>
-      </div>
+    <header class="site-header">
+      <a class="brand" href="/index.html" aria-label="MayorSki Live home">
+        <!-- Replace with your existing logo asset -->
+        <img
+          src="/mayorski-infinity-symbol.svg"
+          alt=""
+          class="brand__mark"
+          width="32"
+          height="32"
+        />
+        <span class="brand__name">MayorSki <em>Live</em></span>
+      </a>
+      <button
+        class="nav-toggle"
+        id="navToggle"
+        aria-expanded="false"
+        aria-controls="siteNav"
+      >
+        <span class="nav-toggle__bars" aria-hidden="true"></span
+        ><span class="sr-only">Menu</span>
+      </button>
+      <nav class="site-nav" id="siteNav" aria-label="Main">
+        <a href="/index.html">Browse Events</a>
+        <a href="/tickets.html">My Tickets</a>
+        <a href="/organizer.html" aria-current="page">Dashboard</a>
+        <button type="button" class="btn btn--ghost" id="logout-button">
+          Log out
+        </button>
+      </nav>
     </header>
 
-    <main id="main-content" class="organizer-main">
-      <section class="organizer-welcome" aria-labelledby="organizer-heading">
+    <main class="shell" id="main-content">
+      <section class="welcome">
         <div>
-          <p class="organizer-eyebrow"><span aria-hidden="true"></span> ORGANIZER STUDIO</p>
-          <h1 id="organizer-heading">Welcome back<span id="welcome-name"></span>.</h1>
-          <p class="organizer-lede">Bring your next great event to life, then keep every detail moving.</p>
+          <p class="welcome__kicker">Your world. Your events. Your moment.</p>
+          <h1 class="welcome__title">
+            Welcome back, <span id="welcome-name">organizer</span>
+          </h1>
+          <p class="welcome__lead">
+            Build your events, set up ticket tiers and choose when they go live.
+          </p>
         </div>
-        <a class="organizer-primary-link" href="#create-event">Create an event <span aria-hidden="true">＋</span></a>
+        <button
+          type="button"
+          class="btn btn--gold"
+          id="create-toggle"
+          aria-expanded="false"
+          aria-controls="createPanel"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              d="M12 5v14M5 12h14"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              fill="none"
+            />
+          </svg>
+          Create event
+        </button>
       </section>
 
-      <section class="organizer-overview" aria-labelledby="overview-heading">
-        <div class="organizer-section-heading">
-          <div>
-            <p class="organizer-section-kicker">AT A GLANCE</p>
-            <h2 id="overview-heading">Your overview</h2>
+      <section class="stats" aria-label="Overview">
+        <article class="stat stat--one">
+          <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            />
+          </svg>
+          <p class="stat__value" id="stat-total">0</p>
+          <p class="stat__label">Total events</p>
+        </article>
+        <article class="stat stat--lav stat--two">
+          <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle
+              cx="12"
+              cy="12"
+              r="8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            />
+            <path
+              d="m8.5 12 2.5 2.5 4.5-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+          </svg>
+          <p class="stat__value" id="stat-published">0</p>
+          <p class="stat__label">Published</p>
+        </article>
+        <article class="stat stat--three">
+          <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 19l1-4 9-9 3 3-9 9-4 1z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <p class="stat__value" id="stat-drafts">0</p>
+          <p class="stat__label">Drafts</p>
+        </article>
+        <article class="stat stat--gold stat--four">
+          <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 19v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4M6 19v2M18 19v2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <p class="stat__value" id="stat-seats">0</p>
+          <p class="stat__label">Available seats</p>
+        </article>
+      </section>
+
+      <div
+        id="organizer-success"
+        class="notice"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+
+      <section class="panel" id="create-event" hidden>
+        <header class="panel__head">
+          <h2>New event</h2>
+          <p>
+            Start with the basics. It stays a draft until you publish it, and
+            you add ticket tiers once it's created.
+          </p>
+        </header>
+        <form id="event-form" class="form">
+          <div class="field field--wide">
+            <label for="title">Event title</label>
+            <input
+              id="event-title"
+              name="title"
+              type="text"
+              required
+              autocomplete="off"
+              placeholder="e.g. Lagos Rooftop Sessions"
+            />
           </div>
-        </div>
-        <div id="organizer-stats" class="organizer-stats" aria-live="polite">
-          <article class="organizer-stat"><span class="stat-label">Total events</span><strong id="stat-total">—</strong><span class="stat-caption">In your event list</span></article>
-          <article class="organizer-stat"><span class="stat-label">Published</span><strong id="stat-published">—</strong><span class="stat-caption">Live and discoverable</span></article>
-          <article class="organizer-stat"><span class="stat-label">Drafts</span><strong id="stat-drafts">—</strong><span class="stat-caption">Still in the works</span></article>
-          <article class="organizer-stat"><span class="stat-label">Available seats</span><strong id="stat-seats">—</strong><span class="stat-caption">Across your events</span></article>
-        </div>
-      </section>
-
-      <p id="organizer-loading" class="organizer-loading" role="status"><span aria-hidden="true"></span> Loading your events...</p>
-      <p id="organizer-error" class="organizer-message organizer-error" role="alert" hidden></p>
-      <p id="organizer-success" class="organizer-message organizer-success" role="status" hidden></p>
-
-      <section class="organizer-create-panel" id="create-event" aria-labelledby="create-heading">
-        <div class="organizer-panel-heading">
-          <div class="panel-icon" aria-hidden="true">＋</div>
-          <div><p class="organizer-section-kicker">START SOMETHING</p><h2 id="create-heading">Create an event</h2><p>Set the essentials now. You can add ticket tiers and publish when you’re ready.</p></div>
-        </div>
-        <form id="event-form" class="organizer-event-form">
-          <label for="event-title">Event title<input id="event-title" name="title" autocomplete="off" required /></label>
-          <label for="event-city">City<input id="event-city" name="city" autocomplete="address-level2" required /></label>
-          <label for="event-venue">Venue<input id="event-venue" name="venue" autocomplete="organization" required /></label>
-          <label for="event-date">Start date and time<input id="event-date" name="startsAt" type="datetime-local" required /></label>
-          <div class="form-action"><button id="create-event-button" type="submit">Create event <span aria-hidden="true">↗</span></button></div>
+          <div class="field">
+            <label for="city">City</label>
+            <input
+              id="event-city"
+              name="city"
+              type="text"
+              required
+              placeholder="Lagos"
+            />
+          </div>
+          <div class="field">
+            <label for="venue">Venue</label>
+            <input
+              id="event-venue"
+              name="venue"
+              type="text"
+              required
+              placeholder="Venue name"
+            />
+          </div>
+          <div class="field">
+            <label for="startsAt">Starts</label>
+            <input
+              id="event-date"
+              name="startsAt"
+              type="datetime-local"
+              required
+            />
+          </div>
+          <div class="form__actions">
+            <button type="button" class="btn btn--ghost" id="create-cancel">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn--gold" id="create-event-button">
+              Create event
+            </button>
+          </div>
         </form>
       </section>
 
-      <section class="organizer-events-section" aria-labelledby="events-heading">
-        <div class="organizer-section-heading events-heading-row">
-          <div><p class="organizer-section-kicker">YOUR LINEUP</p><h2 id="events-heading">My events</h2></div>
-          <span class="events-live-mark"><span aria-hidden="true"></span> Your events</span>
+      <section class="events" aria-labelledby="eventsHeading">
+        <div class="section-head">
+          <h2 id="eventsHeading">My events</h2>
         </div>
-        <p id="organizer-empty" class="organizer-empty" hidden>You haven’t created any events yet. When you do, they’ll appear here.</p>
-        <div id="organizer-events" class="organizer-events" aria-live="polite"></div>
+
+        <div id="organizer-loading" class="skeletons" aria-hidden="true">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </div>
+
+        <div id="organizer-error-state" class="state state--error" role="alert" hidden>
+          <h3>We couldn't load your events</h3>
+          <p id="organizer-error-text">Check your connection and try again.</p>
+          <button type="button" class="btn btn--ghost" id="organizer-retry">
+            Try again
+          </button>
+        </div>
+
+        <div id="organizer-empty" class="state" hidden>
+          <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+            <path
+              d="M8 22h48v8a5 5 0 0 0 0 10v8H8v-8a5 5 0 0 0 0-10v-8z"
+              fill="none"
+              stroke="#E4B96A"
+              stroke-width="2"
+            />
+            <path
+              d="M26 22v26"
+              stroke="#B7A6FF"
+              stroke-width="2"
+              stroke-dasharray="3 4"
+            />
+          </svg>
+          <h3>No events yet</h3>
+          <p>
+            Create your first event, add ticket tiers, then publish when you're
+            ready.
+          </p>
+          <button type="button" class="btn btn--gold" id="empty-create">
+            Create event
+          </button>
+        </div>
+
+        <div id="organizer-events" class="event-list"></div>
       </section>
     </main>
 
-    <footer class="organizer-footer">
-      <a href="./index.html" aria-label="MayorSki Live home">MayorSki <strong>Live</strong></a>
-      <span>Your world. Your events. Your moment.</span>
-    </footer>
+    <script type="module" src="/js/pages/organizer.js"></script>
   </body>
 </html>
